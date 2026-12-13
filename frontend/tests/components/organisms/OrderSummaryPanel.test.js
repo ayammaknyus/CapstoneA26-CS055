@@ -65,6 +65,8 @@ test('OrderSummaryPanel variant="sheet" merender 2 menu, tombol tutup, scroll fa
   assert.ok(html.includes('aria-label="Tambah Ayam Geprek"'));
   assert.ok(html.includes('Nama Pemesan *'));
   assert.ok(html.includes('id="customer-name"'));
+  assert.ok(html.includes('Pesan dengan teks WhatsApp'));
+  assert.ok(html.includes('Isi Pesanan Otomatis'));
   assert.ok(html.includes('Catatan (opsional)'));
   assert.ok(html.includes('id="customer-notes"'));
   assert.ok(html.includes('Total Pembayaran'));

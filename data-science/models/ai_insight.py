@@ -18,6 +18,7 @@ import json
 import os
 import re
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 
@@ -28,7 +29,9 @@ except ImportError:
     pass
 
 # ---------- PENGATURAN (cuma bagian ini yang perlu diubah) ----------
-DATA_PATH = "Dataset A26-CS055 (2).xlsx"   # wajib punya sheet orders, order_items, menus
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+TRANSACTIONS_PATH = DATA_DIR / "transaksi_flat.csv"
+MENUS_PATH = DATA_DIR / "Dataset A26-CS055.csv"
 NAMA_WARUNG = "Warung Nasi Ayam Mak Nyus"   # diabaikan saat mengecek nama menu
 MODEL = "gemini-3.6-flash"          # pastikan sama dengan nama model di Google AI Studio
 VERSI_PROMPT = "v7"
@@ -110,13 +113,30 @@ Fakta:
 
 # ---------- 1. PROGRAM: hitung semua fakta ----------
 def muat_data():
-    orders = pd.read_excel(DATA_PATH, sheet_name="orders")
-    items = pd.read_excel(DATA_PATH, sheet_name="order_items")
-    menus = pd.read_excel(DATA_PATH, sheet_name="menus")
-    # Tanggal & jam WIB. Kalau kolom WIB tidak ada, ubah dari UTC (+7 jam).
-    if "tanggal_wib" not in orders or "jam_wib" not in orders:
-        wib = pd.to_datetime(orders["created_at (UTC)"]) + pd.Timedelta(hours=7)
-        orders["tanggal_wib"], orders["jam_wib"] = wib.dt.normalize(), wib.dt.hour
+    rows = pd.read_csv(TRANSACTIONS_PATH)
+    menus = pd.read_csv(MENUS_PATH)
+    required = {
+        "id_pesanan", "tanggal_wib", "jam_wib", "hari", "status",
+        "menu_name", "qty", "subtotal", "total_pesanan",
+    }
+    missing = required - set(rows.columns)
+    if missing:
+        raise ValueError(f"Kolom transaksi tidak ditemukan: {', '.join(sorted(missing))}")
+    if not {"name", "price"}.issubset(menus.columns):
+        raise ValueError("CSV menu harus memiliki kolom name dan price.")
+
+    orders = rows.drop_duplicates("id_pesanan").rename(
+        columns={"id_pesanan": "id", "total_pesanan": "total_amount"}
+    ).copy()
+    items = rows.rename(columns={"id_pesanan": "order_id"}).copy()
+    orders["total_amount"] = pd.to_numeric(orders["total_amount"], errors="raise")
+    orders["jam_wib"] = pd.to_numeric(orders["jam_wib"], errors="raise")
+    items["qty"] = pd.to_numeric(items["qty"], errors="raise")
+    items["subtotal"] = pd.to_numeric(items["subtotal"], errors="raise")
+    menus["price"] = pd.to_numeric(
+        menus["price"].astype(str).str.replace(r"[^0-9]", "", regex=True),
+        errors="raise",
+    )
     orders["tanggal_wib"] = pd.to_datetime(orders["tanggal_wib"])
     return orders, items, menus
 

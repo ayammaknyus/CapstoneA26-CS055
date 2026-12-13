@@ -5,6 +5,7 @@ import AlertBanner from '../atoms/AlertBanner.jsx';
 import Badge from '../atoms/Badge.jsx';
 import Button from '../atoms/Button.jsx';
 import Input from '../atoms/Input.jsx';
+import Textarea from '../atoms/Textarea.jsx';
 import EmptyState from '../molecules/EmptyState.jsx';
 import FormField from '../molecules/FormField.jsx';
 import QuantityStepper from '../molecules/QuantityStepper.jsx';
@@ -21,6 +22,10 @@ export default function OrderSummaryPanel({
   variant = 'sidebar',
   onCustomerNameChange,
   onNotesChange,
+  aiText = '',
+  aiLoading = false,
+  onAiTextChange,
+  onAiDraft,
   onUpdateQty,
   onSubmit,
   onClose,
@@ -193,6 +198,27 @@ export default function OrderSummaryPanel({
             : 'border-t border-[#E7DFD3] pt-4 space-y-3'
         }
       >
+        <fieldset className="rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-3">
+          <legend className="px-1 text-xs font-bold text-[#1F1915]">Pesan dengan teks WhatsApp</legend>
+          <Textarea
+            id={`${isSheet ? 'customer' : 'desktop'}-ai-order-text`}
+            rows={2}
+            value={aiText}
+            onChange={(event) => onAiTextChange?.(event.target.value)}
+            placeholder="Contoh: Pesan 2 Ayam Geprek dada, sambal pisah, bungkus"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="mt-2"
+            disabled={aiLoading || !String(aiText).trim()}
+            onClick={() => onAiDraft?.()}
+          >
+            {aiLoading ? 'Menyusun pesanan...' : 'Isi Pesanan Otomatis'}
+          </Button>
+        </fieldset>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
           {FormField({
             id: 'customer-name',

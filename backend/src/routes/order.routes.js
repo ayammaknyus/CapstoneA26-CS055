@@ -3,6 +3,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/http-error.js';
 import { createOrder, getOrderByCode, listOrders, updateOrderStatus } from '../services/order.service.js';
 import { validateTrackCode } from '../utils/validation.js';
+import { draftAutomaticOrder } from '../services/ai.service.js';
 
 const router = Router();
 
@@ -14,6 +15,10 @@ router.get('/code/:code', asyncHandler(async (req, res) => {
 
 router.get('/', requireAuth, asyncHandler(async (_req, res) => {
   res.json(await listOrders());
+}));
+
+router.post('/ai-draft', asyncHandler(async (req, res) => {
+  res.json(await draftAutomaticOrder(req.body.text));
 }));
 
 // Pembeli dapat mengirim pesanan tanpa login.

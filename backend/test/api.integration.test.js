@@ -50,6 +50,7 @@ async function request(route, { method = 'GET', token, body, origin } = {}) {
 
 before(async () => {
   process.env.JWT_SECRET = randomBytes(32).toString('hex');
+  delete process.env.GEMINI_API_KEY;
   process.env.DB_NAME = dbName;
   admin = await mysql.createConnection({ ...dbOptions, multipleStatements: true });
   const [existing] = await admin.query(
@@ -273,6 +274,41 @@ test('order status can be updated and invalid status is rejected', async () => {
     body: { status: 'invalid' },
   });
   assert.equal(invalid.response.status, 400);
+});
+
+test('finance settings persist capital, operating cost, and menu costs', async () => {
+  const saved = await request('/reports/finance', {
+    method: 'PUT',
+    token: ownerToken,
+    body: {
+      initialCapital: 1000000,
+      monthlyOperatingCost: 250000,
+      menuCosts: [{ menuId: chickenId, unitCost: 8000 }],
+    },
+  });
+  assert.equal(saved.response.status, 200);
+  assert.equal(saved.body.settings.initialCapital, 1000000);
+  assert.equal(saved.body.settings.monthlyOperatingCost, 250000);
+  assert.equal(saved.body.menus.find((menu) => menu.id === chickenId).unitCost, 8000);
+  assert.equal(saved.body.forecastStatus, 'insufficient-history');
+
+  const loaded = await request('/reports/finance', { token: ownerToken });
+  assert.equal(loaded.response.status, 200);
+  assert.equal(loaded.body.settings.initialCapital, 1000000);
+  assert.equal(loaded.body.menus.find((menu) => menu.id === chickenId).unitCost, 8000);
+});
+
+test('public automatic order draft works without Gemini key and does not store it', async () => {
+  const draft = await request('/orders/ai-draft', {
+    method: 'POST',
+    body: { text: 'Pesan 2 Nasi Ayam Uji dada' },
+  });
+  assert.equal(draft.response.status, 200);
+  assert.equal(draft.body.items.length, 1);
+  assert.equal(draft.body.items[0].menuId, chickenId);
+  assert.equal(draft.body.items[0].qty, 2);
+  assert.equal(draft.body.totalAmount, 30000);
+  assert.equal(draft.body.source, 'rules');
 });
 
 test('reports return summary, analytics, and insights', async () => {

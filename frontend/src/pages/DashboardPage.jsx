@@ -69,8 +69,20 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
     setLoadingAi(true);
     setAiError('');
     try {
-      const data = await reportApi.getAiInsights({ simulateError });
-      setAiInsight(data);
+      const [data, menuRecommendations, noteReminders] = await Promise.all([
+        reportApi.getAiInsights({ simulateError }),
+        reportApi.getMenuRecommendations(),
+        reportApi.getNoteReminders(),
+      ]);
+      setAiInsight({
+        ...data,
+        recommendations: [
+          ...(data.recommendations || []).slice(0, 1),
+          ...(menuRecommendations.recommendations || []).slice(0, 1),
+          ...(noteReminders.reminders || []).slice(0, 1),
+        ],
+        aiSource: data.source,
+      });
     } catch (err) {
       setAiInsight(null);
       setAiError(err.message || 'Layanan AI tidak tersedia.');

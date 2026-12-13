@@ -106,7 +106,12 @@ Ganti password awal dan `JWT_SECRET` sebelum aplikasi digunakan di lingkungan pr
 | GET | `/api/reports/summary` | Admin | Ringkasan dashboard |
 | GET | `/api/reports/analytics` | Admin | Analitik transaksi live 7 hari terakhir |
 | GET | `/api/reports/data-science` | Admin | Analitik seluruh transaksi historis dan live |
-| GET | `/api/ai/insights` | Admin | Insight berbasis statistik penjualan |
+| GET | `/api/reports/ai/insights` | Admin | Insight Gemini dari statistik penjualan dengan fallback aturan |
+| GET | `/api/reports/menu-recommendations` | Admin | Rekomendasi menu berbasis penjualan dan Gemini |
+| GET | `/api/reports/note-reminders` | Admin | Pengingat catatan kemarin dan hari yang sama minggu lalu |
+| PUT | `/api/reports/finance` | Admin | Menyimpan modal, biaya operasional, dan HPP menu |
+| GET | `/api/reports/finance` | Admin | Membaca estimasi keuangan dan status balik modal |
+| POST | `/api/orders/ai-draft` | Admin | Mengubah teks pesanan menjadi draft; belum menyimpan pesanan |
 
 Endpoint admin membutuhkan header `Authorization: Bearer <token>`.
 
@@ -118,7 +123,8 @@ Endpoint admin membutuhkan header `Authorization: Bearer <token>`.
 - Kode pesanan dibuat otomatis dengan format `PK-XXXX`.
 - Penghapusan menu tidak menghapus nama dan harga menu dari riwayat transaksi karena rincian pesanan menyimpan snapshot data menu.
 - Endpoint pelacakan pesanan dan daftar menu tetap dapat diakses tanpa login.
-- Endpoint insight menghitung rekomendasi sederhana dari statistik penjualan. Endpoint ini belum terhubung ke penyedia AI eksternal.
+- Endpoint AI Insight memakai `GEMINI_API_KEY` di backend jika dikonfigurasi. Jika key kosong, API gagal, atau respons Gemini tidak valid, sistem memakai fallback berbasis aturan. API key tidak disimpan atau diproses di frontend.
+- Endpoint pencatatan otomatis hanya menghasilkan draft pesanan. Pesanan baru tetap disimpan melalui `POST /orders` setelah konfirmasi kasir, sehingga stok dan pesanan tervalidasi dalam satu transaksi backend.
 - Tab **Dashboard Analitik** pada aplikasi React menyediakan analitik transaksi live dan tab **Analitik Data Science** yang membaca KPI, tren harian/jam, status pesanan, performa menu, serta preferensi pelanggan dari database. Backend menyinkronkan histori `transaksi_flat.csv` saat mulai; data live dan historis disertakan dalam analitik tersebut.
 - Jika `VITE_API_BASE_URL` kosong, frontend tetap menggunakan Mock API `localStorage` untuk pengembangan lokal.
 

@@ -1,4 +1,5 @@
 import pool from '../config/database.js';
+import { generateGeminiJson } from './ai.service.js';
 
 function dateKey(date) {
   return date.toISOString().slice(0, 10);
@@ -57,30 +58,25 @@ export async function getDashboardSummary() {
 }
 
 export async function getAiInsights() {
-  const summary = await getDashboardSummary();
-  if (summary.totalTransactions === 0) {
-    return {
-      summary: 'Belum ada data transaksi yang cukup untuk dianalisis.',
-      recommendations: ['Catat beberapa pesanan terlebih dahulu agar sistem dapat menyusun insight penjualan.'],
-    };
+  const analytics = await getDashboardAnalytics();
+  const { period, metrics } = analytics;
+  const fallback = {
+    summary: metrics.totalTransactions === 0
+      ? 'Belum ada transaksi dalam 7 hari terakhir.'
+      : `Pada periode ${period.startDate} s.d. ${period.endDate} tercatat ${metrics.validTransactions} transaksi valid dengan pendapatan bersih Rp${metrics.netRevenue.toLocaleString('id-ID')}.`,
+    recommendations: analytics.insights,
+  };
+
+  if (metrics.totalTransactions === 0) {
+    return { ...fallback, source: 'rules', sourceDetail: 'Belum ada transaksi dalam 7 hari terakhir.' };
   }
 
-  const top = summary.topMenus[0];
-  const second = summary.topMenus[1];
-  return {
-    summary: `Dari ${summary.totalTransactions} transaksi tercatat dengan total pendapatan Rp${summary.totalRevenue.toLocaleString('id-ID')}, menu paling diminati adalah ${top?.name || '-'} (${top?.qty || 0} porsi).`,
-    recommendations: [
-      top
-        ? `Pastikan stok bahan baku untuk ${top.name} selalu siap menjelang jam makan siang (11.30-13.30).`
-        : 'Pantau ketersediaan stok menu utama setiap pagi.',
-      second
-        ? `Pertimbangkan paket bundling ${top.name} + ${second.name} untuk meningkatkan nilai rata-rata transaksi.`
-        : 'Tawarkan minuman dingin sebagai paket hemat bersama menu ayam.',
-      summary.activeOrders > 0
-        ? `Saat ini ada ${summary.activeOrders} pesanan aktif yang perlu segera diproses.`
-        : 'Semua pesanan saat ini sudah terselesaikan dengan baik.',
-    ],
-  };
+  const prompt = `Rangkai AI Insight untuk pemilik warung dari fakta berikut.
+Angka, nama menu, dan status hanya boleh berasal dari fakta ini.
+Balas JSON: {"summary":"ringkasan 1-2 kalimat","recommendations":["rekomendasi maksimal 3"]}
+Fakta: ${JSON.stringify({ period, metrics, topMenus: analytics.topMenus })}`;
+
+  return generateGeminiJson(prompt, fallback);
 }
 
 export async function getDashboardAnalytics() {
@@ -155,23 +151,20 @@ export async function getDashboardAnalytics() {
 
   const insights = [];
   if (topMenus[0]) {
-    const revenueShare = netRevenue
-      ? Math.round((topMenus[0].revenue / netRevenue) * 100)
-      : 0;
     insights.push(
-      `Kontributor utama: ${topMenus[0].name} mencatat ${formatRupiahForInsight(topMenus[0].revenue)} (${revenueShare}% pendapatan) dari ${topMenus[0].qty} porsi. Jaga ketersediaan stok dan evaluasi peluang bundling.`
+      `${topMenus[0].name} mencatat pendapatan tertinggi sebesar ${formatRupiahForInsight(topMenus[0].revenue)} dari ${topMenus[0].qty} porsi.`
     );
   }
   if (cancellationRate > 0) {
     insights.push(
-      `Pembatalan: tingkat pembatalan ${cancellationRate}% (${cancelledTransactions} dari ${totalTransactions} pesanan). Tinjau alur konfirmasi dan catat alasan pembatalan.`
+      `${cancelledTransactions} dari ${totalTransactions} pesanan dibatalkan (${cancellationRate}%).`
     );
   } else if (totalTransactions > 0) {
-    insights.push('Tidak ada pesanan yang dibatalkan dalam periode ini. Pertahankan kejelasan informasi menu dan konfirmasi pesanan.');
+    insights.push(`Tidak ada pesanan yang dibatalkan dari ${totalTransactions} pesanan dalam periode ini.`);
   }
   if (peakHour) {
     insights.push(
-      `Jam ramai: pesanan valid paling banyak tercatat sekitar pukul ${peakHour} WIB. Sesuaikan persiapan stok dan kapasitas layanan menjelang jam tersebut.`
+      `Pukul ${peakHour} WIB mencatat jumlah pesanan valid tertinggi, yaitu ${Number(peakHourRow.orderCount)} pesanan.`
     );
   }
   if (!totalTransactions) {

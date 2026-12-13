@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { ORDER_STATUS_FILTERS } from '../constants/domain.js';
 import { menuApi, orderApi } from '../services/api.js';
+import { buildCartKey } from '../hooks/useOrderDraft.js';
 import { Button } from '../components/atoms/index.js';
 import { EmptyState, FilterPillGroup, PageHeader } from '../components/molecules/index.js';
 import { CashierOrderModal, OrderCard } from '../components/organisms/index.js';
@@ -16,6 +17,8 @@ export default function OrdersPage({
   const [menus, setMenus] = useState(() => initialMenus.filter((m) => m.available));
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [modalOpen, setModalOpen] = useState(initialModalOpen);
+  const [aiText, setAiText] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
   const newOrderTriggerRef = useRef(null);
 
   const {
@@ -32,6 +35,7 @@ export default function OrdersPage({
     setError,
     updateQty: adjustDraftQty,
     resetDraft,
+    setCart,
     validateDraft,
   } = useOrderDraft(menus);
 
@@ -55,6 +59,27 @@ export default function OrdersPage({
   async function handleStatusChange(orderId, nextStatus) {
     await orderApi.updateStatus(orderId, nextStatus);
     await refresh();
+  }
+
+  async function handleAiDraft() {
+    setAiLoading(true);
+    setError('');
+    try {
+      resetDraft();
+      const draft = await orderApi.aiDraft(aiText);
+      setCustomerName(draft.customerName || '');
+      setNotes(draft.notes || aiText);
+      const nextCart = {};
+      for (const item of draft.items || []) {
+        const key = buildCartKey(item.menuId, item.options || null);
+        nextCart[key] = Number(item.qty);
+      }
+      setCart(nextCart);
+    } catch (err) {
+      setError(err.message || 'Draft pesanan AI gagal dibuat.');
+    } finally {
+      setAiLoading(false);
+    }
   }
 
   async function handleCreateOrder(e) {
@@ -124,6 +149,10 @@ export default function OrdersPage({
         triggerRef={newOrderTriggerRef}
         onCustomerNameChange={setCustomerName}
         onNotesChange={setNotes}
+        aiText={aiText}
+        aiLoading={aiLoading}
+        onAiTextChange={setAiText}
+        onAiDraft={handleAiDraft}
         onAdjustQty={adjustDraftQty}
         onSubmit={handleCreateOrder}
         onClose={closeModal}

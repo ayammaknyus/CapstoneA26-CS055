@@ -55,6 +55,11 @@ export default function AiInsightSection({
         </div>
       ) : (
         <div className="space-y-3">
+          {aiInsight?.aiSource && (
+            <p className="text-xs text-[#6B5E54]">
+              Sumber: {aiInsight.aiSource === 'gemini' ? 'Gemini AI' : 'Aturan dan data backend'}
+            </p>
+          )}
           <p className="text-sm text-[#1F1915] leading-relaxed">{aiInsight?.summary}</p>
           <ul className="space-y-1.5">
             {(aiInsight?.recommendations || []).map((rec) => (

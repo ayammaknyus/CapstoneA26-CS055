@@ -7,6 +7,7 @@ import AlertBanner from '../atoms/AlertBanner.jsx';
 import Button from '../atoms/Button.jsx';
 import Input from '../atoms/Input.jsx';
 import Select from '../atoms/Select.jsx';
+import Textarea from '../atoms/Textarea.jsx';
 import FormField from '../molecules/FormField.jsx';
 import ModalDialog from '../molecules/ModalDialog.jsx';
 import QuantityStepper from '../molecules/QuantityStepper.jsx';
@@ -23,6 +24,10 @@ export default function CashierOrderModal({
   triggerRef,
   onCustomerNameChange,
   onNotesChange,
+  aiText = '',
+  aiLoading = false,
+  onAiTextChange,
+  onAiDraft,
   onAdjustQty,
   onSubmit,
   onClose,
@@ -41,6 +46,27 @@ export default function CashierOrderModal({
       headerBorder={true}
     >
       <form onSubmit={onSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto" noValidate>
+        <fieldset className="rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-3.5">
+          <legend className="px-1 text-xs font-bold text-[#1F1915]">Isi otomatis dengan AI</legend>
+          <Textarea
+            id="order-ai-text"
+            rows={2}
+            value={aiText}
+            onChange={(event) => onAiTextChange?.(event.target.value)}
+            placeholder="Contoh: Pesan 2 Nasi Ayam Goreng Kremes dada dan 1 Es Teh Manis"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="mt-2"
+            disabled={aiLoading || !String(aiText).trim()}
+            onClick={() => onAiDraft?.()}
+          >
+            {aiLoading ? 'Menyusun draft...' : 'Isi dari teks'}
+          </Button>
+        </fieldset>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField id="order-customer-name" label="Nama Pelanggan *" error={fieldErrors.customerName}>
             <Input

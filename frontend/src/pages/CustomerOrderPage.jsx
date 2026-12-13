@@ -23,7 +23,7 @@ import {
   OrderTrackerSection,
   StorefrontHeader,
 } from '../components/organisms/index.js';
-import { useOrderDraft } from '../hooks/useOrderDraft.js';
+import { buildCartKey, useOrderDraft } from '../hooks/useOrderDraft.js';
 import { useOverlayDialog } from '../hooks/useOverlayDialog.js';
 
 export function subscribeMediaQuery(
@@ -109,6 +109,8 @@ export default function CustomerOrderPage({ onOpenLogin }) {
   const [submitting, setSubmitting] = useState(false);
   const [lastOrder, setLastOrder] = useState(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [aiText, setAiText] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
 
   const [selectedMenu, setSelectedMenu] = useState(null);
   const [customization, setCustomization] = useState(DEFAULT_CUSTOMIZATION);
@@ -264,6 +266,26 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     });
   }
 
+  async function handleAiDraft() {
+    setAiLoading(true);
+    setError('');
+    try {
+      const draft = await orderApi.aiDraft(aiText);
+      setCustomerName(draft.customerName || '');
+      setNotes(draft.notes || aiText);
+      const nextCart = {};
+      for (const item of draft.items || []) {
+        const key = buildCartKey(item.menuId, item.options || null);
+        nextCart[key] = Number(item.qty);
+      }
+      setCart(nextCart);
+    } catch (err) {
+      setError(err.message || 'Pesanan otomatis gagal dibuat.');
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
   async function handleTrack(e) {
     e.preventDefault();
     setTrackError('');
@@ -376,6 +398,10 @@ export default function CustomerOrderPage({ onOpenLogin }) {
                 variant="sidebar"
                 onCustomerNameChange={setCustomerName}
                 onNotesChange={setNotes}
+                aiText={aiText}
+                aiLoading={aiLoading}
+                onAiTextChange={setAiText}
+                onAiDraft={handleAiDraft}
                 onUpdateQty={updateQty}
                 onSubmit={handleSubmitOrder}
               />
@@ -443,6 +469,10 @@ export default function CustomerOrderPage({ onOpenLogin }) {
               variant="sheet"
               onCustomerNameChange={setCustomerName}
               onNotesChange={setNotes}
+              aiText={aiText}
+              aiLoading={aiLoading}
+              onAiTextChange={setAiText}
+              onAiDraft={handleAiDraft}
               onUpdateQty={updateQty}
               onSubmit={handleSubmitOrder}
               onClose={closeSheet}

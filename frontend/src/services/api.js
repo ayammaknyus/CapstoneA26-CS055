@@ -416,6 +416,44 @@ export const orderApi = {
     return created;
   },
 
+  async aiDraft(text) {
+    if (!USE_MOCK) {
+      return request('/orders/ai-draft', {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      });
+    }
+
+    const cleanText = String(text || '').trim();
+    if (!cleanText) throw new Error('Teks pesanan wajib diisi.');
+    const menus = loadStore(STORAGE_KEYS.MENUS, SEED_MENUS);
+    const items = [];
+    for (const menu of menus) {
+      if (!menu.available) continue;
+      const escapedName = menu.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const match = cleanText.match(new RegExp(`${escapedName}[^\\d]*(\\d+)?`, 'i'));
+      if (!match) continue;
+      const qty = Math.max(1, Number(match[1] || 1));
+      items.push({
+        menuId: menu.id,
+        name: menu.name,
+        price: menu.price,
+        qty,
+        subtotal: menu.price * qty,
+        options: isChickenMenu(menu) ? { chickenPart: 'dada' } : undefined,
+      });
+    }
+    if (!items.length) throw new Error('Mode demo belum menemukan nama menu pada teks pesanan.');
+    return {
+      customerName: '',
+      notes: cleanText,
+      items,
+      totalItems: items.reduce((total, item) => total + item.qty, 0),
+      totalAmount: items.reduce((total, item) => total + item.subtotal, 0),
+      source: 'rules',
+    };
+  },
+
   async updateStatus(id, status) {
     if (!USE_MOCK) {
       return request(`/orders/${id}/status`, {
@@ -431,6 +469,130 @@ export const orderApi = {
 };
 
 export const reportApi = {
+  async getFinanceReport() {
+    if (!USE_MOCK) return request('/reports/finance');
+
+    const saved = loadStore(STORAGE_KEYS.FINANCE, {
+      initialCapital: 0,
+      monthlyOperatingCost: 0,
+      menuCosts: {},
+    });
+    const [menus, orders] = await Promise.all([menuApi.list(), orderApi.list()]);
+    const validOrders = orders.filter((order) => order.status !== 'Dibatalkan');
+    const totalRevenue = validOrders.reduce((total, order) => total + order.totalAmount, 0);
+    const menuCosts = menus.map((menu) => ({
+      ...menu,
+      unitCost: saved.menuCosts[menu.id] ?? null,
+    }));
+    const costByMenu = new Map(menuCosts.map((menu) => [menu.id, menu.unitCost]));
+    let totalCostOfGoods = 0;
+    let uncostedItems = 0;
+    for (const order of validOrders) {
+      for (const item of order.items) {
+        const unitCost = costByMenu.get(item.menuId);
+        if (unitCost === null || unitCost === undefined) uncostedItems += item.qty;
+        else totalCostOfGoods += unitCost * item.qty;
+      }
+    }
+    const dates = validOrders.map((order) => order.createdAt.slice(0, 10)).sort();
+    const startDate = dates[0] || '';
+    const endDate = dates.at(-1) || '';
+    const observedDays = startDate
+      ? Math.floor((Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86400000) + 1
+      : 0;
+    const estimatedMonthlyRevenue = observedDays ? Math.round((totalRevenue / observedDays) * 30) : 0;
+    const estimatedMonthlyCostOfGoods = observedDays && !uncostedItems
+      ? Math.round((totalCostOfGoods / observedDays) * 30)
+      : null;
+    const estimatedMonthlyProfit = estimatedMonthlyCostOfGoods === null
+      ? null
+      : estimatedMonthlyRevenue - estimatedMonthlyCostOfGoods - Number(saved.monthlyOperatingCost || 0);
+    const initialCapital = Number(saved.initialCapital || 0);
+    let forecastStatus = 'needs-capital';
+    if (initialCapital > 0 && observedDays < 90) forecastStatus = 'insufficient-history';
+    else if (initialCapital > 0 && uncostedItems > 0) forecastStatus = 'needs-menu-costs';
+    else if (initialCapital > 0 && estimatedMonthlyProfit !== null && estimatedMonthlyProfit <= 0) {
+      forecastStatus = 'not-profitable';
+    } else if (initialCapital > 0 && estimatedMonthlyProfit > 0) forecastStatus = 'estimated';
+
+    return {
+      settings: {
+        initialCapital,
+        monthlyOperatingCost: Number(saved.monthlyOperatingCost || 0),
+      },
+      menus: menuCosts,
+      period: { startDate, endDate, observedDays },
+      metrics: {
+        revenue: totalRevenue,
+        costOfGoods: uncostedItems ? null : totalCostOfGoods,
+        uncostedItems,
+        estimatedMonthlyRevenue,
+        estimatedMonthlyCostOfGoods,
+        estimatedMonthlyProfit,
+        estimatedMonthsToBreakEven: forecastStatus === 'estimated'
+          ? Number((initialCapital / estimatedMonthlyProfit).toFixed(1))
+          : null,
+      },
+      forecastStatus,
+    };
+  },
+
+  async saveFinanceSettings(payload) {
+    if (!USE_MOCK) {
+      return request('/reports/finance', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+    }
+    saveStore(STORAGE_KEYS.FINANCE, {
+      initialCapital: Number(payload.initialCapital),
+      monthlyOperatingCost: Number(payload.monthlyOperatingCost),
+      menuCosts: Object.fromEntries(payload.menuCosts.map(({ menuId, unitCost }) => [
+        menuId,
+        unitCost === null || unitCost === '' ? null : Number(unitCost),
+      ])),
+    });
+    return reportApi.getFinanceReport();
+  },
+
+  async getMenuRecommendations() {
+    if (!USE_MOCK) return request('/reports/menu-recommendations');
+    const analytics = await reportApi.getDashboardAnalytics();
+    const topMenus = analytics.topMenus;
+    return {
+      summary: topMenus.length
+        ? `${topMenus[0].name} paling sering dipesan.`
+        : 'Belum ada transaksi untuk menyusun rekomendasi menu.',
+      recommendations: topMenus.slice(0, 3).map((menu) => (
+        `Pantau ketersediaan ${menu.name}; tercatat ${menu.qty} porsi terjual.`
+      )),
+      menus: topMenus,
+      source: 'rules',
+    };
+  },
+
+  async getNoteReminders() {
+    if (!USE_MOCK) return request('/reports/note-reminders');
+    const orders = await orderApi.list();
+    const now = new Date();
+    const key = (date) => date.toISOString().slice(0, 10);
+    const yesterday = key(new Date(now.getTime() - 86400000));
+    const lastWeek = key(new Date(now.getTime() - 7 * 86400000));
+    const getNotes = (date) => orders
+      .filter((order) => key(new Date(order.createdAt)) === date)
+      .map((order) => order.notes)
+      .filter(Boolean);
+    const yesterdayNotes = getNotes(yesterday);
+    const lastWeekNotes = getNotes(lastWeek);
+    return {
+      summary: yesterdayNotes.length
+        ? `Kemarin ada ${yesterdayNotes.length} pesanan dengan catatan.`
+        : 'Kemarin tidak ada catatan pelanggan.',
+      reminders: [...new Set(lastWeekNotes)].map((note) => `Catatan pada hari yang sama minggu lalu: ${note}`),
+      source: 'rules',
+    };
+  },
+
   async getDataScienceAnalytics() {
     if (!USE_MOCK) return request('/reports/data-science');
     return analyticsSnapshot;
@@ -490,21 +652,20 @@ export const reportApi = {
 
     const insights = [];
     if (topMenus[0]) {
-      const share = netRevenue ? Math.round((topMenus[0].revenue / netRevenue) * 100) : 0;
       insights.push(
-        `Kontributor utama: ${topMenus[0].name} mencatat Rp${topMenus[0].revenue.toLocaleString('id-ID')} (${share}% pendapatan) dari ${topMenus[0].qty} porsi. Jaga ketersediaan stok dan evaluasi peluang bundling.`
+        `${topMenus[0].name} mencatat pendapatan tertinggi sebesar Rp${topMenus[0].revenue.toLocaleString('id-ID')} dari ${topMenus[0].qty} porsi.`
       );
     }
     if (cancellationRate > 0) {
       insights.push(
-        `Pembatalan: tingkat pembatalan ${cancellationRate}% (${cancelledTransactions} dari ${periodOrders.length} pesanan). Tinjau alur konfirmasi dan catat alasan pembatalan.`
+        `${cancelledTransactions} dari ${periodOrders.length} pesanan dibatalkan (${cancellationRate}%).`
       );
     } else if (periodOrders.length > 0) {
-      insights.push('Tidak ada pesanan yang dibatalkan dalam periode ini. Pertahankan kejelasan informasi menu dan konfirmasi pesanan.');
+      insights.push(`Tidak ada pesanan yang dibatalkan dari ${periodOrders.length} pesanan dalam periode ini.`);
     }
     if (peakEntry) {
       insights.push(
-        `Jam ramai: pesanan valid paling banyak tercatat sekitar pukul ${String(peakEntry[0]).padStart(2, '0')}:00 WIB. Sesuaikan persiapan stok dan kapasitas layanan menjelang jam tersebut.`
+        `Pukul ${String(peakEntry[0]).padStart(2, '0')}:00 WIB mencatat jumlah pesanan valid tertinggi, yaitu ${peakEntry[1]} pesanan.`
       );
     }
     if (periodOrders.length === 0) {
@@ -579,28 +740,17 @@ export const reportApi = {
       throw new Error('Layanan AI sedang tidak tersedia. Menampilkan ringkasan statistik standar.');
     }
     if (!USE_MOCK) return request('/reports/ai/insights');
-    const summary = await reportApi.getDashboardSummary();
-    if (summary.totalTransactions === 0) {
+    const analytics = await reportApi.getDashboardAnalytics();
+    const { metrics, period } = analytics;
+    if (metrics.totalTransactions === 0) {
       return {
-        summary: 'Belum ada data transaksi yang cukup untuk dianalisis.',
-        recommendations: ['Catat beberapa pesanan terlebih dahulu agar AI dapat menyusun insight penjualan.'],
+        summary: 'Belum ada transaksi dalam 7 hari terakhir.',
+        recommendations: analytics.insights,
       };
     }
-    const top = summary.topMenus[0];
-    const second = summary.topMenus[1];
     return {
-      summary: `Dari ${summary.totalTransactions} transaksi tercatat dengan total pendapatan Rp${summary.totalRevenue.toLocaleString('id-ID')}, menu paling diminati adalah ${top?.name || '-'} (${top?.qty || 0} porsi).`,
-      recommendations: [
-        top
-          ? `Pastikan stok bahan baku untuk ${top.name} selalu siap menjelang jam makan siang (11.30-13.30).`
-          : 'Pantau ketersediaan stok menu utama setiap pagi.',
-        second
-          ? `Pertimbangkan paket bundling ${top.name} + ${second.name} untuk meningkatkan nilai rata-rata transaksi.`
-          : 'Tawarkan minuman dingin sebagai paket hemat bersama menu ayam.',
-        summary.activeOrders > 0
-          ? `Saat ini ada ${summary.activeOrders} pesanan aktif yang perlu segera diproses.`
-          : 'Semua pesanan saat ini sudah terselesaikan dengan baik.',
-      ],
+      summary: `Pada periode ${periodStart} s.d. ${periodEnd} tercatat ${metrics.validTransactions} transaksi valid dengan pendapatan bersih Rp${metrics.netRevenue.toLocaleString('id-ID')}.`,
+      recommendations: analytics.insights,
     };
   },
 };
