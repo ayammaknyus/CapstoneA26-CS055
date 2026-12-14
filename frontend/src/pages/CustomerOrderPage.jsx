@@ -5,6 +5,8 @@ import {
   MENU_CATEGORY_FILTERS,
 } from '../constants/domain.js';
 import { authApi, menuApi, orderApi, reportApi } from '../services/api.js';
+import Button from '../components/atoms/Button.jsx';
+import Card from '../components/atoms/Card.jsx';
 import {
   getGeneralRemainingStock,
   getMenuRemainingStock,
@@ -111,6 +113,10 @@ export default function CustomerOrderPage({ onOpenLogin }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [aiText, setAiText] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
+  const [chatQuestion, setChatQuestion] = useState('Menu apa yang tersedia?');
+  const [chatResult, setChatResult] = useState(null);
+  const [chatError, setChatError] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
 
   const [selectedMenu, setSelectedMenu] = useState(null);
   const [customization, setCustomization] = useState(DEFAULT_CUSTOMIZATION);
@@ -303,6 +309,19 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     }
   }
 
+  async function askStoreChat(event) {
+    event.preventDefault();
+    setChatLoading(true);
+    setChatError('');
+    try {
+      setChatResult(await reportApi.customerChat(chatQuestion));
+    } catch (err) {
+      setChatError(err.message || 'Asisten pelanggan gagal menjawab.');
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
       <StorefrontHeader
@@ -336,6 +355,17 @@ export default function CustomerOrderPage({ onOpenLogin }) {
             setLastOrder(null);
           }}
         />
+
+        <Card as="section" padding="md" className="mb-5" aria-labelledby="customer-chat-title">
+          <h2 id="customer-chat-title" className="mb-1 font-bold text-[#1F1915]">Asisten pelanggan</h2>
+          <p className="mb-3 text-xs text-[#6B5E54]">Tanyakan menu, harga, ketersediaan, cara memesan, atau pelacakan pesanan.</p>
+          <form onSubmit={askStoreChat} className="flex flex-col gap-2 sm:flex-row">
+            <input aria-label="Tanyakan informasi warung" className="min-w-0 flex-1 rounded-lg border border-[#E7DFD3] px-3 py-2 text-sm" value={chatQuestion} onChange={(event) => setChatQuestion(event.target.value)} />
+            <Button type="submit" disabled={chatLoading || !chatQuestion.trim()}>{chatLoading ? 'Mencari…' : 'Tanya'}</Button>
+          </form>
+          {chatError && <p role="alert" className="mt-2 text-sm text-red-700">{chatError}</p>}
+          {chatResult && <div className="mt-3 rounded-lg bg-[#FAF7F2] p-3 text-sm"><p>{chatResult.answer}</p><p className="mt-2 text-xs text-[#6B5E54]">Sumber menu/FAQ: {chatResult.sources?.length ? chatResult.sources.join(', ') : 'belum ada'} · {chatResult.source}</p></div>}
+        </Card>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 min-w-0">

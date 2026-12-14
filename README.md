@@ -127,6 +127,9 @@ Endpoint admin membutuhkan header `Authorization: Bearer <token>`.
 - Endpoint pencatatan otomatis hanya menghasilkan draft pesanan. Pesanan baru tetap disimpan melalui `POST /orders` setelah konfirmasi kasir, sehingga stok dan pesanan tervalidasi dalam satu transaksi backend.
 - Tab **Dashboard Analitik** pada aplikasi React menyediakan analitik transaksi live dan tab **Analitik Data Science** yang membaca KPI, tren harian/jam, status pesanan, performa menu, preferensi pelanggan, serta prakiraan penjualan 7 hari dari database dan artefak model.
 - Jika `VITE_API_BASE_URL` kosong, frontend tetap menggunakan Mock API `localStorage` untuk pengembangan lokal.
+- Definisi OpenAPI tersedia pada `GET /api/openapi.json` dan dapat dibuka melalui Swagger Editor.
+- Halaman pemesanan pelanggan menyediakan chatbot RAG ringan dengan retrieval leksikal dari menu dan FAQ pemesanan/pelacakan. Dashboard pemilik memiliki asisten omzet dan estimasi laba harian yang hanya dapat diakses setelah login. Estimasi laba belum mengurangi HPP karena biaya bahan per menu belum dicatat.
+- Scheduler pengingat harian berjalan bersama backend, memakai zona waktu `Asia/Jakarta`, dan default pukul 09:00. Ubah `REMINDER_TIME=HH:mm` di `backend/.env` untuk mengganti jam. Hasilnya tersimpan di riwayat AI; scheduler tidak mengirim email atau push notification.
 
 ## 6. Model prakiraan penjualan
 
@@ -166,6 +169,10 @@ Endpoint terautentikasi:
 
 - `GET /api/reports/forecast`: membaca hasil prakiraan terakhir.
 - `POST /api/reports/forecast/run`: tombol **Hitung Prakiraan** menjalankan model dan memuat hasil terbaru.
+- `POST /api/reports/ai/chat`: asisten pemilik untuk omzet dan estimasi laba.
+- `POST /api/orders/chat`: chatbot pelanggan publik, dibatasi 20 pertanyaan per menit per IP.
+- `POST /api/reports/ai/intent`: classifier intent lokal 4 kelas.
+- `GET /api/reports/ai/history`: riwayat output AI, termasuk hasil scheduler harian.
 
 Tentukan interpreter Python pada `FORECAST_PYTHON` di `backend/.env`. Interpreter harus memiliki `pandas`, `numpy`, dan `scikit-learn`.
 

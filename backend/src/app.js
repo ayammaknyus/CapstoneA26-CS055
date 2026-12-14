@@ -7,6 +7,7 @@ import menuRoutes from './routes/menu.routes.js';
 import orderRoutes from './routes/order.routes.js';
 import reportRoutes from './routes/report.routes.js';
 import { HttpError } from './utils/http-error.js';
+import { openApiDocument } from './openapi.js';
 
 const app = express();
 const allowedOrigins = String(process.env.CLIENT_ORIGIN || 'http://localhost:5173')
@@ -31,6 +32,7 @@ app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'PesanKu API' });
 });
+app.get('/api/openapi.json', (_req, res) => res.json(openApiDocument));
 app.use('/api/auth', authRoutes);
 app.use('/api/menus', menuRoutes);
 app.use('/api/orders', orderRoutes);

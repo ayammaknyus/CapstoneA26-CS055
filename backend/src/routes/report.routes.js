@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/http-error.js';
 import { getFinanceReport, saveFinanceSettings } from '../services/finance.service.js';
-import { classifyIntent, evaluateIntentClassifier, getMenuRecommendations, getNoteReminders, listAiHistory } from '../services/ai.service.js';
+import { answerOwnerQuestion, classifyIntent, evaluateIntentClassifier, getMenuRecommendations, getNoteReminders, listAiHistory } from '../services/ai.service.js';
 import {
   getAiInsights,
   getDashboardAnalytics,
@@ -65,6 +65,10 @@ router.post('/ai/intent', asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Teks untuk klasifikasi intent wajib diisi.' });
   }
   res.json({ text, classification: classifyIntent(text), evaluation: evaluateIntentClassifier(), model: 'naive-bayes-local' });
+}));
+
+router.post('/ai/chat', asyncHandler(async (req, res) => {
+  res.json(await answerOwnerQuestion(req.body?.question));
 }));
 
 export default router;

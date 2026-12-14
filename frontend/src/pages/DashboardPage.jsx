@@ -3,6 +3,7 @@ import { Clock, ReceiptText, TrendingUp, Trophy } from 'lucide-react';
 import { isMockMode, reportApi } from '../services/api.js';
 import { formatRupiah } from '../utils/format.js';
 import Button from '../components/atoms/Button.jsx';
+import Card from '../components/atoms/Card.jsx';
 import { MetricCard, PageHeader } from '../components/molecules/index.js';
 import {
   AiInsightSection,
@@ -10,6 +11,35 @@ import {
   SalesTrendChart,
   TopMenusCard,
 } from '../components/organisms/index.js';
+
+function aiHistoryLabel(service) {
+  return ({
+    'ai-insight': 'Insight penjualan',
+    'seller-rag-chat': 'Asisten analitik pemilik',
+    'rag-chat': 'Asisten pelanggan',
+    'menu-recommendations': 'Rekomendasi menu',
+    'note-reminders': 'Pengingat catatan',
+    'daily-reminder': 'Pengingat harian',
+    'whatsapp-paste-draft': 'Draft pesanan copas',
+  })[service] || service;
+}
+
+function aiHistoryPreview(entry) {
+  let output = entry.output;
+  if (typeof output === 'string') {
+    try { output = JSON.parse(output); } catch { output = null; }
+  }
+  const result = output?.answer || output?.summary || output?.customerName;
+  if (result) {
+    const preview = String(result);
+    if (preview.includes('estimatedProfitBeforeCogs') || preview.includes('Data 30 hari terakhir:')) {
+      return 'Ringkasan omzet dan estimasi laba tersimpan';
+    }
+    return preview.length > 180 ? `${preview.slice(0, 177)}…` : preview;
+  }
+  const input = String(entry.inputText || '').trim();
+  return input.startsWith('{') || input.startsWith('[') ? 'Respons AI tersimpan' : input;
+}
 
 export default function DashboardPage({ initialSummary = null, initialView = 'analytics' } = {}) {
   const [summary, setSummary] = useState(initialSummary);
@@ -28,6 +58,51 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
   const [aiInsight, setAiInsight] = useState(null);
   const [aiError, setAiError] = useState('');
   const [loadingAi, setLoadingAi] = useState(true);
+  const [aiHistory, setAiHistory] = useState([]);
+  const [intentText, setIntentText] = useState('Berapa harga nasi ayam?');
+  const [intentResult, setIntentResult] = useState(null);
+  const [intentError, setIntentError] = useState('');
+  const [intentLoading, setIntentLoading] = useState(false);
+  const [ownerQuestion, setOwnerQuestion] = useState('Berapa estimasi laba per hari?');
+  const [ownerChatResult, setOwnerChatResult] = useState(null);
+  const [ownerChatError, setOwnerChatError] = useState('');
+  const [ownerChatLoading, setOwnerChatLoading] = useState(false);
+
+  async function loadAiHistory() {
+    try {
+      setAiHistory(await reportApi.getAiHistory(10));
+    } catch {
+      setAiHistory([]);
+    }
+  }
+
+  async function runIntentClassification(event) {
+    event.preventDefault();
+    setIntentLoading(true);
+    setIntentError('');
+    try {
+      const result = await reportApi.classifyIntent(intentText);
+      setIntentResult(result);
+    } catch (err) {
+      setIntentError(err.message || 'Klasifikasi intent gagal.');
+    } finally {
+      setIntentLoading(false);
+    }
+  }
+
+  async function askOwnerChat(event) {
+    event.preventDefault();
+    setOwnerChatLoading(true);
+    setOwnerChatError('');
+    try {
+      setOwnerChatResult(await reportApi.chat(ownerQuestion));
+    } catch (err) {
+      setOwnerChatError(err.message || 'Asisten analitik gagal menjawab.');
+    } finally {
+      setOwnerChatLoading(false);
+    }
+  }
+
 
   async function loadAnalytics({ showLoading = true } = {}) {
     if (showLoading) setLoadingAnalytics(true);
@@ -125,6 +200,7 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
       setLoadingSummary(false);
     } else loadSummary();
     loadAi(false);
+    loadAiHistory();
   }, [initialSummary]);
 
   useEffect(() => {
@@ -184,6 +260,7 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
       </div>
 
       {activeView === 'analytics' ? (
+        <>
         <DashboardAnalytics
           data={analytics}
           loading={loadingAnalytics}
@@ -199,6 +276,33 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
           onRetrySalesForecast={loadSalesForecast}
           onRunSalesForecast={runSalesForecast}
         />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Card as="section" padding="md">
+            <h2 className="mb-2 font-bold text-[#1F1915]">Klasifikasi intent lokal</h2>
+            <p className="mb-3 text-xs text-[#6B5E54]">Naive Bayes 4 kelas; evaluasi memakai 8 contoh uji tetap.</p>
+            <form onSubmit={runIntentClassification} className="space-y-2">
+              <input aria-label="Teks untuk klasifikasi intent" className="w-full rounded-lg border border-[#E7DFD3] px-3 py-2 text-sm" value={intentText} onChange={(event) => setIntentText(event.target.value)} />
+              <Button type="submit" disabled={intentLoading || !intentText.trim()}>{intentLoading ? 'Memproses…' : 'Klasifikasikan'}</Button>
+            </form>
+            {intentError && <p role="alert" className="mt-2 text-sm text-red-700">{intentError}</p>}
+            {intentResult && <div className="mt-3 text-sm text-[#1F1915]"><p>Intent: <strong>{intentResult.classification.intent}</strong> · keyakinan {Math.round(intentResult.classification.confidence * 100)}%</p>{intentResult.evaluation.testSamples ? <p className="text-xs text-[#6B5E54]">Akurasi evaluasi deterministik: {Math.round(intentResult.evaluation.accuracy * 100)}% ({intentResult.evaluation.testSamples} sampel)</p> : <p className="text-xs text-amber-800">Evaluasi hanya tersedia saat backend aktif.</p>}</div>}
+          </Card>
+          <Card as="section" padding="md">
+            <div className="mb-2 flex items-center justify-between"><h2 className="font-bold text-[#1F1915]">Riwayat hasil AI</h2><Button variant="link" size="inline" onClick={loadAiHistory}>Muat ulang</Button></div>
+            {!aiHistory.length ? <p className="text-sm text-[#6B5E54]">Belum ada riwayat hasil AI tersimpan.</p> : <ul className="space-y-2">{aiHistory.map((entry) => <li key={entry.id} className="border-t border-[#E7DFD3] pt-2 text-sm"><div className="flex justify-between gap-2"><strong>{aiHistoryLabel(entry.service)}</strong><span className="shrink-0 text-xs text-[#6B5E54]">{new Date(entry.createdAt).toLocaleString('id-ID')}</span></div><p className="line-clamp-2 text-xs text-[#6B5E54]">{aiHistoryPreview(entry)}</p></li>)}</ul>}
+          </Card>
+        </div>
+        <Card as="section" padding="md">
+          <h2 className="mb-2 font-bold text-[#1F1915]">Asisten analitik pemilik</h2>
+          <p className="mb-3 text-xs text-[#6B5E54]">Tanyakan omzet dan estimasi laba harian. Estimasi laba belum dikurangi HPP jika biaya bahan per menu belum dicatat.</p>
+          <form onSubmit={askOwnerChat} className="flex flex-col gap-2 sm:flex-row">
+            <input aria-label="Tanyakan analitik usaha" className="min-w-0 flex-1 rounded-lg border border-[#E7DFD3] px-3 py-2 text-sm" value={ownerQuestion} onChange={(event) => setOwnerQuestion(event.target.value)} />
+            <Button type="submit" disabled={ownerChatLoading || !ownerQuestion.trim()}>{ownerChatLoading ? 'Menganalisis…' : 'Tanya'}</Button>
+          </form>
+          {ownerChatError && <p role="alert" className="mt-2 text-sm text-red-700">{ownerChatError}</p>}
+          {ownerChatResult && <div className="mt-3 rounded-lg bg-[#FAF7F2] p-3 text-sm"><p className="whitespace-pre-line">{ownerChatResult.answer}</p><p className="mt-2 text-xs text-[#6B5E54]">Sumber: {ownerChatResult.sources?.join(', ')} · {ownerChatResult.source}</p></div>}
+        </Card>
+        </>
       ) : loadingSummary ? (
         <p role="status" className="text-sm text-[#6B5E54]">Memuat ringkasan penjualan...</p>
       ) : !summary ? (

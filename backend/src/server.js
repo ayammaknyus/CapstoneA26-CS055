@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import app from './app.js';
 import pool from './config/database.js';
 import { ensureDatabaseMigrations } from './database-migrations.js';
+import { startDailyReminderScheduler } from './services/daily-reminder.scheduler.js';
 import {
   importMenus,
   parseMenuCsv,
@@ -63,8 +64,10 @@ try {
 const server = app.listen(port, () => {
   console.log(`PesanKu API berjalan di http://localhost:${port}/api`);
 });
+const stopReminderScheduler = startDailyReminderScheduler();
 
 async function shutdown() {
+  stopReminderScheduler();
   server.close(async () => {
     await pool.end();
     process.exit(0);

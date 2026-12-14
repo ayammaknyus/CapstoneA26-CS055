@@ -644,8 +644,36 @@ export const reportApi = {
     return {
       text,
       classification: { intent, confidence: 0.75, scores: {} },
-      evaluation: { testSamples: 8, accuracy: 1, confusionMatrix: {} },
+      evaluation: { testSamples: 0, accuracy: null, confusionMatrix: {} },
       model: 'naive-bayes-local',
+    };
+  },
+
+  async chat(question) {
+    if (!USE_MOCK) {
+      return request('/reports/ai/chat', {
+        method: 'POST',
+        body: JSON.stringify({ question }),
+      });
+    }
+    return {
+      answer: 'Chatbot berbasis data menu aktif saat backend terhubung. Mode demo tidak memiliki akses ke basis pengetahuan warung.',
+      sources: [],
+      source: 'demo',
+    };
+  },
+
+  async customerChat(question) {
+    if (!USE_MOCK) {
+      return request('/orders/chat', {
+        method: 'POST',
+        body: JSON.stringify({ question }),
+      });
+    }
+    return {
+      answer: 'Tanya tentang menu, harga, ketersediaan, cara memesan, atau pelacakan pesanan. Backend perlu terhubung untuk mencari informasi menu terbaru.',
+      sources: [],
+      source: 'demo',
     };
   },
 

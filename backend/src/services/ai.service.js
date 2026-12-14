@@ -3,7 +3,7 @@ import { HttpError } from '../utils/http-error.js';
 
 const DEFAULT_MODEL = 'gemini-2.0-flash';
 
-async function saveAiHistory(service, inputText, output, source, sourceDetail = '') {
+export async function saveAiHistory(service, inputText, output, source, sourceDetail = '') {
   try {
     await pool.execute(
       `INSERT INTO ai_history (service, source, source_detail, input_text, output_json)
@@ -197,6 +197,100 @@ Fakta: ${JSON.stringify({ menus })}`;
   const output = { ...result, menus };
   await saveAiHistory('menu-recommendations', JSON.stringify({ menus }), output, output.source, output.sourceDetail);
   return output;
+}
+
+export async function answerStoreQuestion(question) {
+  const text = String(question || '').trim().slice(0, 1000);
+  if (!text) throw new HttpError(400, 'Pertanyaan wajib diisi.');
+  const [menus] = await pool.query(
+    `SELECT name, category, price, description, available
+     FROM menus ORDER BY available DESC, category, name`
+  );
+  const docs = [
+    ...menus.map((menu) => ({
+      title: menu.name,
+      content: `${menu.name}. Kategori: ${menu.category}. Harga: Rp${Number(menu.price).toLocaleString('id-ID')}. ${menu.description || ''} Ketersediaan: ${menu.available ? 'tersedia' : 'tidak tersedia'}.`,
+    })),
+    { title: 'Pemesanan', content: 'Pelanggan dapat memilih menu, memasukkan nama, menambahkan catatan, lalu mengirim pesanan dari halaman pemesanan.' },
+    { title: 'Pelacakan', content: 'Status pesanan dapat dilacak menggunakan kode pesanan setelah pesanan berhasil dibuat.' },
+    { title: 'Kebijakan jawaban', content: 'Jangan mengarang informasi yang tidak ada pada konteks. Sarankan menghubungi pemilik bila informasi tidak tercantum.' },
+  ];
+  const tokens = (value) => String(value).toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+  const queryTokens = new Set(tokens(text));
+  const ranked = docs.map((doc) => {
+    const docTokens = tokens(`${doc.title} ${doc.content}`);
+    const score = docTokens.reduce((sum, token) => sum + (queryTokens.has(token) ? 1 : 0), 0);
+    return { ...doc, score };
+  }).filter((doc) => doc.score > 0).sort((a, b) => b.score - a.score).slice(0, 4);
+  const context = ranked.map(({ title, content }) => ({ title, content }));
+  const fallback = {
+    answer: context.length
+      ? context.map((item) => item.content).join(' ')
+      : 'Maaf, saya belum menemukan informasi itu pada data warung. Silakan tanyakan langsung kepada pemilik.',
+    sources: context.map((item) => item.title),
+  };
+  const prompt = `Jawab pertanyaan pelanggan hanya berdasarkan konteks berikut. Jika tidak ada jawaban, katakan informasi belum tersedia. Jangan mengarang. Balas JSON: {"answer":"...","sources":["judul sumber"]}.\nKONTEKS: ${JSON.stringify(context)}\nPERTANYAAN: ${text}`;
+  const generated = context.length ? await generateGeminiJson(prompt, fallback) : { ...fallback, source: 'rules' };
+  const answer = String(generated.answer || fallback.answer).slice(0, 1500);
+  const result = { answer, sources: fallback.sources, source: generated.source || 'rules' };
+  await saveAiHistory('rag-chat', text, result, result.source, generated.sourceDetail || 'Retrieval leksikal dari data menu dan FAQ lokal.');
+  return result;
+}
+
+export async function answerOwnerQuestion(question) {
+  const text = String(question || '').trim().slice(0, 1000);
+  if (!text) throw new HttpError(400, 'Pertanyaan wajib diisi.');
+  const [[settings]] = await pool.query(
+    'SELECT monthly_operating_cost FROM finance_settings WHERE id = 1'
+  );
+  const [rows] = await pool.query(
+    `SELECT DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m-%d') AS date,
+            SUM(total_amount) AS revenue, COUNT(*) AS orders
+     FROM orders WHERE status <> 'Dibatalkan'
+     GROUP BY DATE_FORMAT(DATE_ADD(created_at, INTERVAL 7 HOUR), '%Y-%m-%d')
+     ORDER BY date DESC LIMIT 30`
+  );
+  const dailyOverhead = Math.round(Number(settings?.monthly_operating_cost || 0) / 30);
+  const dailyData = rows.map((row) => ({
+    date: row.date,
+    revenue: Number(row.revenue || 0),
+    orders: Number(row.orders || 0),
+    estimatedProfitBeforeCogs: Number(row.revenue || 0) - dailyOverhead,
+  }));
+  const recentDays = dailyData.slice(0, 7);
+  const dailyLines = recentDays.length
+    ? recentDays.map((day) => `${day.date}: omzet Rp${day.revenue.toLocaleString('id-ID')}; estimasi setelah biaya operasional Rp${day.estimatedProfitBeforeCogs.toLocaleString('id-ID')} (${day.orders} pesanan).`).join('\n')
+    : 'Belum ada transaksi yang tercatat.';
+  const docs = [
+    {
+      title: 'Keuangan harian',
+      content: `Ringkasan 7 hari terakhir (tanggal, omzet, estimasi setelah biaya operasional, jumlah pesanan): ${JSON.stringify(recentDays)}.`,
+    },
+    {
+      title: 'Batas data keuntungan',
+      content: 'HPP atau biaya bahan per menu belum tersedia. Karena itu laba bersih tidak bisa dihitung secara akurat; yang tersedia hanya estimasi omzet dikurangi alokasi biaya operasional, sebelum HPP.',
+    },
+  ];
+  const tokens = (value) => String(value).toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+  const queryTokens = new Set(tokens(text));
+  const ranked = docs.map((doc) => ({
+    ...doc,
+    score: tokens(`${doc.title} ${doc.content}`).reduce((sum, token) => sum + Number(queryTokens.has(token)), 0),
+  })).sort((a, b) => b.score - a.score);
+  const context = ranked[0].score ? ranked : [docs[0], docs[1]];
+  const fallback = {
+    answer: `${dailyLines}\n\nBiaya operasional dialokasikan Rp${dailyOverhead.toLocaleString('id-ID')} per hari (biaya bulanan Rp${Number(settings?.monthly_operating_cost || 0).toLocaleString('id-ID')} dibagi 30). Ini estimasi sebelum HPP, bukan laba bersih.`,
+    sources: context.map((doc) => doc.title),
+  };
+  const prompt = `Kamu asisten analitik untuk pemilik warung. Jawab hanya dari data konteks. Jelaskan bahwa estimasi laba belum mengurangi HPP. Jangan mengarang. Balas JSON {"answer":"...","sources":["..."]}.\nKONTEKS: ${JSON.stringify(context)}\nPERTANYAAN: ${text}`;
+  const generated = await generateGeminiJson(prompt, fallback);
+  const result = {
+    answer: String(generated.answer || fallback.answer).slice(0, 1800),
+    sources: fallback.sources,
+    source: generated.source || 'rules',
+  };
+  await saveAiHistory('seller-rag-chat', text, result, result.source, generated.sourceDetail || 'Retrieval leksikal dari data omzet dan pengaturan finansial.');
+  return result;
 }
 
 function normalizeChickenPart(value = '') {
