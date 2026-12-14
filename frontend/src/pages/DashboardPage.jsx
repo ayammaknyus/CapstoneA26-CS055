@@ -7,6 +7,7 @@ import Card from '../components/atoms/Card.jsx';
 import { MetricCard, PageHeader } from '../components/molecules/index.js';
 import {
   AiInsightSection,
+  AssistantChatWidget,
   DashboardAnalytics,
   SalesTrendChart,
   TopMenusCard,
@@ -63,10 +64,6 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
   const [intentResult, setIntentResult] = useState(null);
   const [intentError, setIntentError] = useState('');
   const [intentLoading, setIntentLoading] = useState(false);
-  const [ownerQuestion, setOwnerQuestion] = useState('Berapa estimasi laba per hari?');
-  const [ownerChatResult, setOwnerChatResult] = useState(null);
-  const [ownerChatError, setOwnerChatError] = useState('');
-  const [ownerChatLoading, setOwnerChatLoading] = useState(false);
 
   async function loadAiHistory() {
     try {
@@ -87,19 +84,6 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
       setIntentError(err.message || 'Klasifikasi intent gagal.');
     } finally {
       setIntentLoading(false);
-    }
-  }
-
-  async function askOwnerChat(event) {
-    event.preventDefault();
-    setOwnerChatLoading(true);
-    setOwnerChatError('');
-    try {
-      setOwnerChatResult(await reportApi.chat(ownerQuestion));
-    } catch (err) {
-      setOwnerChatError(err.message || 'Asisten analitik gagal menjawab.');
-    } finally {
-      setOwnerChatLoading(false);
     }
   }
 
@@ -278,30 +262,35 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
         />
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card as="section" padding="md">
-            <h2 className="mb-2 font-bold text-[#1F1915]">Klasifikasi intent lokal</h2>
-            <p className="mb-3 text-xs text-[#6B5E54]">Naive Bayes 4 kelas; evaluasi memakai 8 contoh uji tetap.</p>
+            <h2 className="mb-2 font-bold text-[#1F1915]">Klasifikasi intent & routing alur</h2>
+            <p className="mb-3 text-xs text-[#6B5E54]">Classifier 4 kelas dengan routing alur berbeda dan evaluasi 36 contoh uji termasuk &ge;10 pertanyaan di luar konteks.</p>
             <form onSubmit={runIntentClassification} className="space-y-2">
               <input aria-label="Teks untuk klasifikasi intent" className="w-full rounded-lg border border-[#E7DFD3] px-3 py-2 text-sm" value={intentText} onChange={(event) => setIntentText(event.target.value)} />
               <Button type="submit" disabled={intentLoading || !intentText.trim()}>{intentLoading ? 'Memproses…' : 'Klasifikasikan'}</Button>
             </form>
             {intentError && <p role="alert" className="mt-2 text-sm text-red-700">{intentError}</p>}
-            {intentResult && <div className="mt-3 text-sm text-[#1F1915]"><p>Intent: <strong>{intentResult.classification.intent}</strong> · keyakinan {Math.round(intentResult.classification.confidence * 100)}%</p>{intentResult.evaluation.testSamples ? <p className="text-xs text-[#6B5E54]">Akurasi evaluasi deterministik: {Math.round(intentResult.evaluation.accuracy * 100)}% ({intentResult.evaluation.testSamples} sampel)</p> : <p className="text-xs text-amber-800">Evaluasi hanya tersedia saat backend aktif.</p>}</div>}
+            {intentResult && (
+              <div className="mt-3 text-sm text-[#1F1915]">
+                <p>
+                  Intent: <strong>{intentResult.classification.intent}</strong> · keyakinan {Math.round(intentResult.classification.confidence * 100)}%
+                  {intentResult.classification.routedFlow ? ` · alur: ${intentResult.classification.routedFlow}` : ''}
+                </p>
+                {intentResult.evaluation?.testSamples ? (
+                  <p className="text-xs text-[#6B5E54]">
+                    Akurasi evaluasi: {Math.round(intentResult.evaluation.accuracy * 100)}% ({intentResult.evaluation.testSamples} sampel)
+                    {intentResult.evaluation.outOfContextReport ? ` · Uji di luar konteks: ${intentResult.evaluation.outOfContextReport.passed}/${intentResult.evaluation.outOfContextReport.totalTested} lolos` : ''}
+                  </p>
+                ) : (
+                  <p className="text-xs text-amber-800">Evaluasi hanya tersedia saat backend aktif.</p>
+                )}
+              </div>
+            )}
           </Card>
           <Card as="section" padding="md">
             <div className="mb-2 flex items-center justify-between"><h2 className="font-bold text-[#1F1915]">Riwayat hasil AI</h2><Button variant="link" size="inline" onClick={loadAiHistory}>Muat ulang</Button></div>
             {!aiHistory.length ? <p className="text-sm text-[#6B5E54]">Belum ada riwayat hasil AI tersimpan.</p> : <ul className="space-y-2">{aiHistory.map((entry) => <li key={entry.id} className="border-t border-[#E7DFD3] pt-2 text-sm"><div className="flex justify-between gap-2"><strong>{aiHistoryLabel(entry.service)}</strong><span className="shrink-0 text-xs text-[#6B5E54]">{new Date(entry.createdAt).toLocaleString('id-ID')}</span></div><p className="line-clamp-2 text-xs text-[#6B5E54]">{aiHistoryPreview(entry)}</p></li>)}</ul>}
           </Card>
         </div>
-        <Card as="section" padding="md">
-          <h2 className="mb-2 font-bold text-[#1F1915]">Asisten analitik pemilik</h2>
-          <p className="mb-3 text-xs text-[#6B5E54]">Tanyakan omzet dan estimasi laba harian. Estimasi laba belum dikurangi HPP jika biaya bahan per menu belum dicatat.</p>
-          <form onSubmit={askOwnerChat} className="flex flex-col gap-2 sm:flex-row">
-            <input aria-label="Tanyakan analitik usaha" className="min-w-0 flex-1 rounded-lg border border-[#E7DFD3] px-3 py-2 text-sm" value={ownerQuestion} onChange={(event) => setOwnerQuestion(event.target.value)} />
-            <Button type="submit" disabled={ownerChatLoading || !ownerQuestion.trim()}>{ownerChatLoading ? 'Menganalisis…' : 'Tanya'}</Button>
-          </form>
-          {ownerChatError && <p role="alert" className="mt-2 text-sm text-red-700">{ownerChatError}</p>}
-          {ownerChatResult && <div className="mt-3 rounded-lg bg-[#FAF7F2] p-3 text-sm"><p className="whitespace-pre-line">{ownerChatResult.answer}</p><p className="mt-2 text-xs text-[#6B5E54]">Sumber: {ownerChatResult.sources?.join(', ')} · {ownerChatResult.source}</p></div>}
-        </Card>
         </>
       ) : loadingSummary ? (
         <p role="status" className="text-sm text-[#6B5E54]">Memuat ringkasan penjualan...</p>
@@ -350,6 +339,21 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
           />
         </>
       )}
+
+      <AssistantChatWidget
+        title="Asisten Analitik Pemilik"
+        subtitle="Tanya omzet hari ini, estimasi laba sebelum HPP, dan stok menipis (<= 5)."
+        placeholder="Tanyakan operasional warung..."
+        buttonLabel="Tanya Asisten"
+        panelId="owner-live-chat-panel"
+        bottomOffsetClass="bottom-6 right-5"
+        suggestions={[
+          'Berapa omzet hari ini dan estimasi laba hari ini?',
+          'Stok menu atau bagian ayam mana yang menipis?',
+          'Bagaimana ringkasan penjualan 7 hari terakhir?',
+        ]}
+        onAsk={(q) => reportApi.chat(q)}
+      />
     </div>
   );
 }

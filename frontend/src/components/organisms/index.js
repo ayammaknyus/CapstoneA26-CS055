@@ -1,5 +1,6 @@
 export { default as AdminLayout } from './AdminLayout.jsx';
 export { default as AiInsightSection } from './AiInsightSection.jsx';
+export { default as AssistantChatWidget } from './AssistantChatWidget.jsx';
 export { default as CashierOrderModal } from './CashierOrderModal.jsx';
 export { default as DashboardAnalytics } from './DashboardAnalytics.jsx';
 export { default as FinanceSettingsPanel } from './FinanceSettingsPanel.jsx';

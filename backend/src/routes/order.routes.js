@@ -5,6 +5,7 @@ import { asyncHandler } from '../utils/http-error.js';
 import { createOrder, getOrderByCode, listOrders, updateOrderStatus } from '../services/order.service.js';
 import { validateTrackCode } from '../utils/validation.js';
 import { answerStoreQuestion, draftAutomaticOrder } from '../services/ai.service.js';
+import { handleInboundWhatsAppWebhook, sendWhatsAppMessage } from '../services/whatsapp.service.js';
 
 const router = Router();
 const customerChatLimit = rateLimit({
@@ -31,6 +32,20 @@ router.post('/ai-draft', asyncHandler(async (req, res) => {
 
 router.post('/whatsapp-draft', asyncHandler(async (req, res) => {
   res.json(await draftAutomaticOrder(req.body.text));
+}));
+
+router.post('/whatsapp-send', requireAuth, asyncHandler(async (req, res) => {
+  res.json(await sendWhatsAppMessage({
+    phone: req.body?.phone || req.body?.target,
+    message: req.body?.message,
+  }));
+}));
+
+router.post('/whatsapp-webhook', asyncHandler(async (req, res) => {
+  res.json(await handleInboundWhatsAppWebhook({
+    payload: req.body,
+    secretHeader: String(req.headers['x-webhook-secret'] || ''),
+  }));
 }));
 
 router.post('/chat', customerChatLimit, asyncHandler(async (req, res) => {

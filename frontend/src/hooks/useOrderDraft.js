@@ -76,6 +76,7 @@ export function applyCartQuantityDelta(prevCart = {}, menuId, delta) {
 export function useOrderDraft(menus = []) {
   const [cart, setCart] = useState({});
   const [customerName, setCustomerNameState] = useState('');
+  const [customerPhone, setCustomerPhoneState] = useState('');
   const [notes, setNotesState] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
@@ -151,6 +152,13 @@ export function useOrderDraft(menus = []) {
     }
   }
 
+  function setCustomerPhone(value) {
+    setCustomerPhoneState(value);
+    if (fieldErrors.customerPhone) {
+      setFieldErrors((prev) => ({ ...prev, customerPhone: '' }));
+    }
+  }
+
   function setNotes(value) {
     setNotesState(value);
     if (fieldErrors.notes) {
@@ -161,6 +169,7 @@ export function useOrderDraft(menus = []) {
   function resetDraft() {
     setCart({});
     setCustomerNameState('');
+    setCustomerPhoneState('');
     setNotesState('');
     setFieldErrors({});
     setError('');
@@ -170,6 +179,7 @@ export function useOrderDraft(menus = []) {
     setError('');
     const result = validateCustomerOrderInput({
       customerName,
+      customerPhone,
       notes,
       items: cartItems,
     });
@@ -190,6 +200,8 @@ export function useOrderDraft(menus = []) {
     totalAmount,
     customerName,
     setCustomerName,
+    customerPhone,
+    setCustomerPhone,
     notes,
     setNotes,
     fieldErrors,

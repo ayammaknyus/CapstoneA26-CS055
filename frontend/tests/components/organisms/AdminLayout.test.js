@@ -93,6 +93,9 @@ test('AdminLayout menyediakan tombol Lihat Tampilan Pembeli dan Keluar pada bar 
 
   const aside = findElements(tree, (n) => n.type === 'aside')[0];
   assert.ok((aside.props.className || '').includes('lg:w-64'));
+  assert.ok((aside.props.className || '').includes('lg:sticky'));
+  assert.ok((aside.props.className || '').includes('lg:top-0'));
+  assert.ok((aside.props.className || '').includes('lg:h-screen'));
 
   const mobileActions = findElements(
     aside,

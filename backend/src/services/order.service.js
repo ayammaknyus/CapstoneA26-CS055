@@ -1,5 +1,6 @@
 import pool from '../config/database.js';
 import { HttpError } from '../utils/http-error.js';
+import { notifyOrderCreated, notifyOrderStatusUpdated } from './whatsapp.service.js';
 import {
   CHICKEN_PART_COLUMNS,
   validateOrderPayload,
@@ -66,6 +67,7 @@ async function fetchOrders({ id = null, code = null } = {}) {
     id: String(row.id),
     code: row.code,
     customerName: row.customer_name,
+    ...(row.customer_phone ? { customerPhone: row.customer_phone } : {}),
     notes: row.notes || '',
     status: row.status,
     createdAt: toIso(row.created_at),
@@ -93,7 +95,7 @@ export async function getOrderByCode(code) {
 }
 
 export async function createOrder(body) {
-  const { customerName, notes, items } = validateOrderPayload(body);
+  const { customerName, customerPhone, notes, items } = validateOrderPayload(body);
   const connection = await pool.getConnection();
   let newOrderId;
 
@@ -187,9 +189,9 @@ export async function createOrder(body) {
     const totalItems = normalizedItems.reduce((sum, item) => sum + item.qty, 0);
     const totalAmount = normalizedItems.reduce((sum, item) => sum + item.subtotal, 0);
     const [insertOrder] = await connection.execute(
-      `INSERT INTO orders (code, customer_name, notes, status, total_items, total_amount, created_at)
-       VALUES (NULL, ?, ?, 'Menunggu', ?, ?, ?)`,
-      [customerName, notes, totalItems, totalAmount, new Date()]
+      `INSERT INTO orders (code, customer_name, customer_phone, notes, status, total_items, total_amount, created_at)
+       VALUES (NULL, ?, ?, ?, 'Menunggu', ?, ?, ?)`,
+      [customerName, customerPhone || null, notes, totalItems, totalAmount, new Date()]
     );
     newOrderId = String(insertOrder.insertId);
     const code = `PK-${String(1000 + Number(insertOrder.insertId)).padStart(4, '0')}`;
@@ -219,7 +221,9 @@ export async function createOrder(body) {
     connection.release();
   }
 
-  return getOrderById(newOrderId);
+  const created = await getOrderById(newOrderId);
+  void notifyOrderCreated(created);
+  return created;
 }
 
 export async function updateOrderStatus(id, status) {
@@ -229,5 +233,7 @@ export async function updateOrderStatus(id, status) {
     const [rows] = await pool.execute('SELECT id FROM orders WHERE id = ? LIMIT 1', [id]);
     if (!rows.length) throw new HttpError(404, 'Pesanan tidak ditemukan.');
   }
-  return getOrderById(id);
+  const updated = await getOrderById(id);
+  void notifyOrderStatusUpdated(updated);
+  return updated;
 }

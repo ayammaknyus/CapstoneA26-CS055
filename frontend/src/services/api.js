@@ -302,8 +302,8 @@ export const orderApi = {
     return found;
   },
 
-  async create({ customerName, notes = '', items }) {
-    const validation = validateCustomerOrderInput({ customerName, notes, items });
+  async create({ customerName, customerPhone = '', notes = '', items }) {
+    const validation = validateCustomerOrderInput({ customerName, customerPhone, notes, items });
     if (!validation.valid) {
       const err = new Error(validation.message);
       err.errors = validation.errors;
@@ -320,6 +320,7 @@ export const orderApi = {
         method: 'POST',
         body: JSON.stringify({
           customerName: customerName.trim(),
+          ...(customerPhone.trim() ? { customerPhone: customerPhone.trim() } : {}),
           notes: notes.trim(),
           items: normalizedItems,
           totalItems,
@@ -396,6 +397,7 @@ export const orderApi = {
       id: `ord-${Date.now()}`,
       code: `PK-${nextNum}`,
       customerName: customerName.trim(),
+      ...(customerPhone.trim() ? { customerPhone: customerPhone.trim() } : {}),
       notes: notes.trim(),
       status: 'Menunggu',
       createdAt: new Date().toISOString(),

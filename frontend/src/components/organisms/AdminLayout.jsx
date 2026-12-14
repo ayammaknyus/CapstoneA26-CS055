@@ -28,7 +28,7 @@ export default function AdminLayout({
 }) {
   return (
     <div className="min-h-screen bg-[#FAF7F2] flex flex-col lg:flex-row">
-      <aside className="lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-[#E7DFD3] flex flex-col shrink-0">
+      <aside className="lg:w-64 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-white border-b lg:border-b-0 lg:border-r border-[#E7DFD3] flex flex-col shrink-0">
         <div className="px-4 sm:px-5 min-h-16 py-2 flex items-center justify-between gap-2 border-b border-[#E7DFD3]">
           <div className="flex items-center gap-2.5 min-w-0">
             {BrandMark({ size: 'sm' })}

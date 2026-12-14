@@ -112,11 +112,24 @@ export function validateMenuPayload(body = {}, { partial = false } = {}) {
 
 export function validateOrderPayload(body = {}) {
   const customerName = String(body.customerName || '').trim();
+  const rawPhone = String(body.customerPhone || '').trim();
   const notes = String(body.notes || '').trim();
   const errors = {};
   if (!customerName) errors.customerName = 'Nama pemesan wajib diisi.';
   else if (customerName.length < 2 || customerName.length > 60) errors.customerName = 'Nama pemesan harus antara 2 hingga 60 karakter.';
   else if (!/[a-zA-Z0-9]/.test(customerName)) errors.customerName = 'Nama pemesan harus mengandung huruf atau angka.';
+
+  let customerPhone = '';
+  if (rawPhone) {
+    let digits = rawPhone.replace(/[^0-9]/g, '');
+    if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+    if (!/^62\d{7,14}$/.test(digits) && !/^\d{9,16}$/.test(digits)) {
+      errors.customerPhone = 'Format nomor WhatsApp tidak valid (contoh: 081234567890).';
+    } else {
+      customerPhone = digits;
+    }
+  }
+
   if (notes.length > 200) errors.notes = 'Catatan pesanan maksimal 200 karakter.';
 
   const items = body.items;
@@ -145,7 +158,7 @@ export function validateOrderPayload(body = {}) {
     }
   }
   if (Object.keys(errors).length) fail(Object.values(errors)[0], errors);
-  return { customerName, notes, items };
+  return { customerName, customerPhone, notes, items };
 }
 
 export function validateTrackCode(code = '') {

@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pool from '../config/database.js';
-import { generateGeminiJson, listAiHistory, saveAiHistory } from './ai.service.js';
+import { callFlaskAiService, generateGeminiJson, listAiHistory, saveAiHistory } from './ai.service.js';
 
 const reportDir = path.dirname(fileURLToPath(import.meta.url));
 const FORECAST_PATH = path.resolve(reportDir, '../../../data-science/outputs/sales_forecast.json');
@@ -69,6 +69,10 @@ export async function getDashboardSummary() {
 }
 
 export async function runSalesForecast() {
+  const flaskForecast = await callFlaskAiService('/api/ai/forecast', { body: { horizon: 7 } });
+  if (flaskForecast && Array.isArray(flaskForecast.forecast)) {
+    return flaskForecast;
+  }
   try {
     await execFileAsync(FORECAST_PYTHON, [FORECAST_SCRIPT], {
       timeout: 120000,
@@ -129,7 +133,12 @@ Angka, nama menu, dan status hanya boleh berasal dari fakta ini.
 Balas JSON: {"summary":"ringkasan 1-2 kalimat","recommendations":["rekomendasi maksimal 3"]}
 Fakta: ${JSON.stringify({ period, metrics, topMenus: analytics.topMenus })}`;
 
-  const output = await generateGeminiJson(prompt, fallback);
+  const flaskOutput = await callFlaskAiService('/api/ai/genai/insight', {
+    body: { period, metrics, topMenus: analytics.topMenus },
+  });
+  const output = flaskOutput && flaskOutput.summary
+    ? flaskOutput
+    : await generateGeminiJson(prompt, fallback);
   await saveAiHistory('ai-insight', JSON.stringify({ period, metrics, topMenus: analytics.topMenus }), output, output.source, output.sourceDetail);
   return output;
 }
@@ -167,11 +176,11 @@ export async function getDashboardAnalytics() {
   );
 
   const [peakRows] = await pool.query(
-    `SELECT HOUR(CONVERT_TZ(created_at, '+00:00', '+07:00')) AS hour, COUNT(*) AS orderCount
+    `SELECT HOUR(DATE_ADD(created_at, INTERVAL 7 HOUR)) AS hour, COUNT(*) AS orderCount
      FROM orders
      WHERE status <> 'Dibatalkan'
        AND ${dateFilter}
-     GROUP BY HOUR(created_at)
+     GROUP BY HOUR(DATE_ADD(created_at, INTERVAL 7 HOUR))
      ORDER BY orderCount DESC, hour ASC
      LIMIT 1`
   );
@@ -299,14 +308,17 @@ export async function getDataScienceAnalytics() {
   ];
   const preferences = await Promise.all(preferenceQueries.map(async ({ title, path }) => {
     const [rows] = await pool.execute(
-      `SELECT JSON_UNQUOTE(JSON_EXTRACT(oi.options, ?)) AS label, SUM(oi.qty) AS qty
-       FROM order_items oi
-       INNER JOIN orders o ON o.id = oi.order_id
-       WHERE o.status <> 'Dibatalkan'
-         AND JSON_EXTRACT(oi.options, ?) IS NOT NULL
-       GROUP BY JSON_UNQUOTE(JSON_EXTRACT(oi.options, ?))
+      `SELECT extracted.label AS label, SUM(extracted.qty) AS qty
+       FROM (
+         SELECT JSON_UNQUOTE(JSON_EXTRACT(oi.options, ?)) AS label, oi.qty AS qty
+         FROM order_items oi
+         INNER JOIN orders o ON o.id = oi.order_id
+         WHERE o.status <> 'Dibatalkan'
+           AND JSON_EXTRACT(oi.options, ?) IS NOT NULL
+       ) AS extracted
+       GROUP BY extracted.label
        ORDER BY qty DESC, label ASC`,
-      [path, path, path]
+      [path, path]
     );
     return {
       title,

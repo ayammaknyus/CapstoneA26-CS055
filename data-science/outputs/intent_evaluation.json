@@ -1,0 +1,168 @@
+{
+  "model": "sklearn-tfidf-logreg-4class",
+  "trainSamples": 40,
+  "testSamples": 36,
+  "accuracy": 0.972,
+  "macroF1": 0.972,
+  "perClassMetrics": {
+    "produk": {
+      "support": 8,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "pemesanan": {
+      "support": 7,
+      "precision": 1.0,
+      "recall": 0.857,
+      "f1": 0.923
+    },
+    "keluhan": {
+      "support": 7,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "di_luar_konteks": {
+      "support": 14,
+      "precision": 0.933,
+      "recall": 1.0,
+      "f1": 0.966
+    }
+  },
+  "confusionMatrix": {
+    "produk": {
+      "produk": 8
+    },
+    "pemesanan": {
+      "pemesanan": 6,
+      "di_luar_konteks": 1
+    },
+    "keluhan": {
+      "keluhan": 7
+    },
+    "di_luar_konteks": {
+      "di_luar_konteks": 14
+    }
+  },
+  "outOfContextReport": {
+    "minimumRequired": 10,
+    "totalTested": 14,
+    "passed": 14,
+    "passRate": 1.0,
+    "cases": [
+      {
+        "question": "apakah besok akan turun hujan di bandung",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "siapa nama menteri keuangan saat ini",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "skor akhir liga champions tadi malam berapa",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "tolong selesaikan soal integral matematika ini",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "apa ibukota negara jepang",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "tuliskan kode javascript untuk sorting array",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.423,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "berapa kurs dolar amerika terhadap rupiah hari ini",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "ceritakan sejarah kemerdekaan indonesia singkat",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "siapa pemenang piala dunia tahun 2022",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "rekomendasikan lagu pop barat yang populer",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "bagaimana cara memperbaiki error bluetooth di laptop",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "jelaskan hukum newton kedua dalam fisika",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "buatkan pantun jenaka empat baris",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      },
+      {
+        "question": "apa spesifikasi kamera iphone terbaru",
+        "expected": "di_luar_konteks",
+        "predicted": "di_luar_konteks",
+        "confidence": 0.75,
+        "routedFlow": "out-of-context-guard",
+        "passed": true
+      }
+    ]
+  }
+}

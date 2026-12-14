@@ -43,8 +43,9 @@ export function validateLoginInput({ email = '', password = '' } = {}) {
   return buildResult(errors);
 }
 
-export function validateCustomerOrderInput({ customerName = '', notes = '', items = [] } = {}) {
+export function validateCustomerOrderInput({ customerName = '', customerPhone = '', notes = '', items = [] } = {}) {
   const cleanName = String(customerName || '').trim();
+  const cleanPhone = String(customerPhone || '').trim();
   const cleanNotes = String(notes || '').trim();
   const errors = {};
 
@@ -54,6 +55,14 @@ export function validateCustomerOrderInput({ customerName = '', notes = '', item
     errors.customerName = 'Nama pemesan harus antara 2 hingga 60 karakter.';
   } else if (!ALPHANUMERIC_PATTERN.test(cleanName)) {
     errors.customerName = 'Nama pemesan harus mengandung huruf atau angka.';
+  }
+
+  if (cleanPhone) {
+    let digits = cleanPhone.replace(/[^0-9]/g, '');
+    if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+    if (!/^62\d{7,14}$/.test(digits) && !/^\d{9,16}$/.test(digits)) {
+      errors.customerPhone = 'Format nomor WhatsApp tidak valid (contoh: 081234567890).';
+    }
   }
 
   if (cleanNotes.length > 200) {

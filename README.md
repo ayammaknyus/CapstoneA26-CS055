@@ -5,8 +5,10 @@ Aplikasi pemesanan dan kasir dengan frontend React + Vite serta backend Node.js,
 ## Struktur proyek
 
 - `frontend/`: aplikasi React untuk pembeli dan admin.
-- `backend/`: REST API, autentikasi JWT, dan koneksi database MySQL.
+- `backend/`: REST API Express, autentikasi JWT, Swagger UI (`/api/docs`), dan koneksi database MySQL.
+- `ai-service/`: REST API Flask untuk serving model AI (Vector DB RAG SQLite, Intent Router 4 kelas, Forecast Ridge Regression, dan GenAI Insight).
 - `backend/database/schema.sql`: struktur tabel MySQL.
+- `docs/AI_DATA_AND_EVALUATION.md`: dokumentasi sumber & izin data, preprocessing AI, evaluasi GenAI, uji out-of-context, dan catatan cakupan WhatsApp.
 
 ## Persyaratan
 
@@ -55,7 +57,18 @@ Jalankan backend:
 npm run dev
 ```
 
-API tersedia di `http://localhost:3000/api`. Periksa koneksi melalui `http://localhost:3000/api/health`.
+API tersedia di `http://localhost:3000/api`. Periksa koneksi melalui `http://localhost:3000/api/health` dan dokumentasi interaktif Swagger UI di `http://localhost:3000/api/docs`.
+
+## 1b. Menjalankan Flask AI Serving API (disarankan)
+
+Untuk mengaktifkan serving model AI berbasis Flask (Vector RAG dengan SQLite Vector DB, router intent 4 kelas, dan forecast HTTP), buka terminal lain dari root proyek dan jalankan:
+
+```bash
+cd ai-service
+/opt/anaconda3/bin/python app.py
+```
+
+Layanan Flask berjalan di `http://127.0.0.1:5001` (Swagger UI di `http://127.0.0.1:5001/docs`) dan otomatis dipanggil oleh backend Express melalui `AI_SERVICE_URL=http://127.0.0.1:5001` di `backend/.env`. Jika Flask belum aktif, backend Express tetap memiliki fallback lokal.
 
 ## 2. Menjalankan frontend
 
@@ -127,8 +140,11 @@ Endpoint admin membutuhkan header `Authorization: Bearer <token>`.
 - Endpoint pencatatan otomatis hanya menghasilkan draft pesanan. Pesanan baru tetap disimpan melalui `POST /orders` setelah konfirmasi kasir, sehingga stok dan pesanan tervalidasi dalam satu transaksi backend.
 - Tab **Dashboard Analitik** pada aplikasi React menyediakan analitik transaksi live dan tab **Analitik Data Science** yang membaca KPI, tren harian/jam, status pesanan, performa menu, preferensi pelanggan, serta prakiraan penjualan 7 hari dari database dan artefak model.
 - Jika `VITE_API_BASE_URL` kosong, frontend tetap menggunakan Mock API `localStorage` untuk pengembangan lokal.
-- Definisi OpenAPI tersedia pada `GET /api/openapi.json` dan dapat dibuka melalui Swagger Editor.
-- Halaman pemesanan pelanggan menyediakan chatbot RAG ringan dengan retrieval leksikal dari menu dan FAQ pemesanan/pelacakan. Dashboard pemilik memiliki asisten omzet dan estimasi laba harian yang hanya dapat diakses setelah login. Estimasi laba belum mengurangi HPP karena biaya bahan per menu belum dicatat.
+- Definisi OpenAPI tersedia pada `GET /api/openapi.json` dan dokumentasi interaktif Swagger UI dapat dicoba langsung pada `GET /api/docs`.
+- Chatbot dibedakan per peran:
+  - **Pembeli** (`POST /api/orders/chat`): menggunakan Vector RAG (SQLite Vector DB + embedding cosine similarity) dan router intent 4 kelas (`produk`, `pemesanan`, `keluhan`, `di_luar_konteks`) hanya untuk menu tersedia hari ini, harga, deskripsi, kepedasan (tidak menebak jika tidak tercatat; mengarahkan bertanya ke penjual), cara pesan, dan pelacakan. Data omzet/laba/stok internal diblokir.
+  - **Pemilik** (`POST /api/reports/ai/chat`, wajib login): menjawab omzet hari ini, estimasi laba hari ini (**estimasi sebelum HPP, bukan laba bersih** bila HPP per menu belum tercatat), dan stok menu/bagian ayam menipis dengan batas default `LOW_STOCK_THRESHOLD=5` porsi/potongan.
+- **Integrasi WhatsApp Fonnte (`https://api.fonnte.com/send`)**: Backend mendukung pengiriman notifikasi pesanan (`PK-XXXX`) dan pembaruan status otomatis ke `No. WhatsApp (opsional)` pembeli serta notifikasi ke `WHATSAPP_OWNER_PHONE`, pengiriman manual admin via `POST /api/orders/whatsapp-send`, dan webhook masuk Fonnte `POST /api/webhooks/whatsapp` yang membalas lewat chatbot pembeli. Isi `WHATSAPP_API_KEY` di `backend/.env` dengan token device Fonnte Anda. Alur salin-tempel (copas) teks pesanan manual (`/api/orders/ai-draft`) tetap tersedia. Detail evaluasi GenAI dan uji `>= 10` pertanyaan di luar konteks tersedia di [docs/AI_DATA_AND_EVALUATION.md](docs/AI_DATA_AND_EVALUATION.md).
 - Scheduler pengingat harian berjalan bersama backend, memakai zona waktu `Asia/Jakarta`, dan default pukul 09:00. Ubah `REMINDER_TIME=HH:mm` di `backend/.env` untuk mengganti jam. Hasilnya tersimpan di riwayat AI; scheduler tidak mengirim email atau push notification.
 
 ## 6. Model prakiraan penjualan

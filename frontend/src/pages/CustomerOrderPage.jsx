@@ -6,7 +6,6 @@ import {
 } from '../constants/domain.js';
 import { authApi, menuApi, orderApi, reportApi } from '../services/api.js';
 import Button from '../components/atoms/Button.jsx';
-import Card from '../components/atoms/Card.jsx';
 import {
   getGeneralRemainingStock,
   getMenuRemainingStock,
@@ -17,6 +16,7 @@ import {
 import { validateTrackCode } from '../utils/validation.js';
 import { EmptyState, FilterPillGroup, PageHeader } from '../components/molecules/index.js';
 import {
+  AssistantChatWidget,
   MenuCard,
   MenuCustomizationModal,
   MobileCartBar,
@@ -48,6 +48,7 @@ export function subscribeMediaQuery(
 export async function submitCustomerOrder({
   createOrder,
   customerName,
+  customerPhone = '',
   notes,
   cartItems,
   setError,
@@ -56,6 +57,7 @@ export async function submitCustomerOrder({
   setLastOrder,
   setCart,
   setCustomerName,
+  setCustomerPhone,
   setNotes,
   setSheetOpen,
   onOrderCreated,
@@ -66,12 +68,14 @@ export async function submitCustomerOrder({
   try {
     const created = await createOrder({
       customerName,
+      customerPhone,
       notes,
       items: cartItems,
     });
     setLastOrder(created);
     setCart({});
     setCustomerName('');
+    setCustomerPhone?.('');
     setNotes('');
     setSheetOpen(false);
     await onOrderCreated?.(created);
@@ -113,10 +117,6 @@ export default function CustomerOrderPage({ onOpenLogin }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [aiText, setAiText] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
-  const [chatQuestion, setChatQuestion] = useState('Menu apa yang tersedia?');
-  const [chatResult, setChatResult] = useState(null);
-  const [chatError, setChatError] = useState('');
-  const [chatLoading, setChatLoading] = useState(false);
 
   const [selectedMenu, setSelectedMenu] = useState(null);
   const [customization, setCustomization] = useState(DEFAULT_CUSTOMIZATION);
@@ -134,6 +134,8 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     totalAmount,
     customerName,
     setCustomerName,
+    customerPhone,
+    setCustomerPhone,
     notes,
     setNotes,
     fieldErrors,
@@ -258,6 +260,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     await submitCustomerOrder({
       createOrder: orderApi.create,
       customerName,
+      customerPhone,
       notes,
       cartItems,
       setError,
@@ -266,6 +269,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
       setLastOrder,
       setCart,
       setCustomerName,
+      setCustomerPhone,
       setNotes,
       setSheetOpen,
       onOrderCreated: refreshMenus,
@@ -309,19 +313,6 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     }
   }
 
-  async function askStoreChat(event) {
-    event.preventDefault();
-    setChatLoading(true);
-    setChatError('');
-    try {
-      setChatResult(await reportApi.customerChat(chatQuestion));
-    } catch (err) {
-      setChatError(err.message || 'Asisten pelanggan gagal menjawab.');
-    } finally {
-      setChatLoading(false);
-    }
-  }
-
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
       <StorefrontHeader
@@ -355,17 +346,6 @@ export default function CustomerOrderPage({ onOpenLogin }) {
             setLastOrder(null);
           }}
         />
-
-        <Card as="section" padding="md" className="mb-5" aria-labelledby="customer-chat-title">
-          <h2 id="customer-chat-title" className="mb-1 font-bold text-[#1F1915]">Asisten pelanggan</h2>
-          <p className="mb-3 text-xs text-[#6B5E54]">Tanyakan menu, harga, ketersediaan, cara memesan, atau pelacakan pesanan.</p>
-          <form onSubmit={askStoreChat} className="flex flex-col gap-2 sm:flex-row">
-            <input aria-label="Tanyakan informasi warung" className="min-w-0 flex-1 rounded-lg border border-[#E7DFD3] px-3 py-2 text-sm" value={chatQuestion} onChange={(event) => setChatQuestion(event.target.value)} />
-            <Button type="submit" disabled={chatLoading || !chatQuestion.trim()}>{chatLoading ? 'Mencari…' : 'Tanya'}</Button>
-          </form>
-          {chatError && <p role="alert" className="mt-2 text-sm text-red-700">{chatError}</p>}
-          {chatResult && <div className="mt-3 rounded-lg bg-[#FAF7F2] p-3 text-sm"><p>{chatResult.answer}</p><p className="mt-2 text-xs text-[#6B5E54]">Sumber menu/FAQ: {chatResult.sources?.length ? chatResult.sources.join(', ') : 'belum ada'} · {chatResult.source}</p></div>}
-        </Card>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 min-w-0">
@@ -421,12 +401,14 @@ export default function CustomerOrderPage({ onOpenLogin }) {
                 totalItems={totalItems}
                 totalAmount={totalAmount}
                 customerName={customerName}
+                customerPhone={customerPhone}
                 notes={notes}
                 error={error}
                 fieldErrors={fieldErrors}
                 submitting={submitting}
                 variant="sidebar"
                 onCustomerNameChange={setCustomerName}
+                onCustomerPhoneChange={setCustomerPhone}
                 onNotesChange={setNotes}
                 aiText={aiText}
                 aiLoading={aiLoading}
@@ -492,12 +474,14 @@ export default function CustomerOrderPage({ onOpenLogin }) {
               totalItems={totalItems}
               totalAmount={totalAmount}
               customerName={customerName}
+              customerPhone={customerPhone}
               notes={notes}
               error={error}
               fieldErrors={fieldErrors}
               submitting={submitting}
               variant="sheet"
               onCustomerNameChange={setCustomerName}
+              onCustomerPhoneChange={setCustomerPhone}
               onNotesChange={setNotes}
               aiText={aiText}
               aiLoading={aiLoading}
@@ -510,6 +494,22 @@ export default function CustomerOrderPage({ onOpenLogin }) {
           </div>
         </>
       )}
+
+      <AssistantChatWidget
+        title="Asisten Pelanggan"
+        subtitle="Tanya menu tersedia, harga, deskripsi, kepedasan, atau cara pesan."
+        placeholder="Tanyakan menu atau pesanan..."
+        buttonLabel="Tanya Asisten"
+        panelId="customer-live-chat-panel"
+        bottomOffsetClass={isDesktop ? 'bottom-6 right-6' : 'bottom-24 right-4'}
+        suggestions={[
+          'Menu apa yang tersedia hari ini?',
+          'Berapa harga Nasi Ayam Goreng Kremes?',
+          'Apakah Nasi Ayam Bumbu Madura pedas?',
+          'Bagaimana cara pesan dan lacak pesanan?',
+        ]}
+        onAsk={(q) => reportApi.customerChat(q)}
+      />
     </div>
   );
 }

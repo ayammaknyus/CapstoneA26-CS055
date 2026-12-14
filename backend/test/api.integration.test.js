@@ -51,6 +51,8 @@ async function request(route, { method = 'GET', token, body, origin } = {}) {
 before(async () => {
   process.env.JWT_SECRET = randomBytes(32).toString('hex');
   delete process.env.GEMINI_API_KEY;
+  process.env.DISABLE_FLASK_AI = '1';
+  process.env.DISABLE_WHATSAPP_OUTBOUND = '1';
   process.env.DB_NAME = dbName;
   admin = await mysql.createConnection({ ...dbOptions, multipleStatements: true });
   const [existing] = await admin.query(
@@ -460,4 +462,152 @@ test('transaction CSV import preserves details, is idempotent, and reports combi
 test('unknown endpoints and disallowed CORS origins are rejected', async () => {
   assert.equal((await request('/unknown-endpoint')).response.status, 404);
   assert.equal((await request('/health', { origin: 'https://not-allowed.example' })).response.status, 403);
+});
+
+test('role-separated chatbots enforce boundaries, spiciness guard, before-HPP label, and low-stock threshold', async () => {
+  // Pembeli menanyakan menu & harga
+  const custMenu = await request('/orders/chat', {
+    method: 'POST',
+    body: { question: 'Menu apa yang tersedia hari ini dan berapa harga Nasi Ayam Goreng Kremes?' },
+  });
+  assert.equal(custMenu.response.status, 200);
+  assert.equal(custMenu.body.classification.intent, 'produk');
+  assert.equal(custMenu.body.classification.routedFlow, 'vector-rag-menu');
+  assert.match(custMenu.body.answer, /15\.000/);
+
+  // Pembeli menanyakan kepedasan yang tidak tercatat -> tidak menebak, arahkan ke penjual
+  const custSpice = await request('/orders/chat', {
+    method: 'POST',
+    body: { question: 'Apakah Nasi Ayam Bumbu Madura pedas?' },
+  });
+  assert.equal(custSpice.response.status, 200);
+  assert.match(custSpice.body.answer, /penjual/i);
+  assert.doesNotMatch(custSpice.body.answer, /memang pedas/i);
+
+  // Pembeli mencoba menanyakan omzet/laba/stok internal -> diblokir oleh batas peran
+  const custBlocked = await request('/orders/chat', {
+    method: 'POST',
+    body: { question: 'Berapa omzet hari ini, estimasi laba, dan stok dada menipis?' },
+  });
+  assert.equal(custBlocked.response.status, 200);
+  assert.equal(custBlocked.body.classification.routedFlow, 'access-boundary-guard');
+  assert.doesNotMatch(custBlocked.body.answer, /55\.000/);
+
+  // Intent keluhan & di luar konteks diarahkan ke alur berbeda
+  const custComplaint = await request('/orders/chat', {
+    method: 'POST',
+    body: { question: 'Pesanan saya salah dan datang terlambat' },
+  });
+  assert.equal(custComplaint.body.classification.intent, 'keluhan');
+  assert.equal(custComplaint.body.classification.routedFlow, 'complaint-escalation-flow');
+
+  const custOoc = await request('/orders/chat', {
+    method: 'POST',
+    body: { question: 'Bagaimana prakiraan cuaca Jakarta hari ini?' },
+  });
+  assert.equal(custOoc.body.classification.intent, 'di_luar_konteks');
+  assert.equal(custOoc.body.classification.routedFlow, 'out-of-context-guard');
+
+  // Pemilik menanyakan omzet hari ini, estimasi laba sebelum HPP, dan stok menipis (termasuk stok_dada=0/3)
+  const ownerChat = await request('/reports/ai/chat', {
+    method: 'POST',
+    token: ownerToken,
+    body: { question: 'Berapa omzet hari ini, estimasi laba hari ini, dan stok apa yang menipis?' },
+  });
+  assert.equal(ownerChat.response.status, 200);
+  assert.match(ownerChat.body.answer, /sebelum HPP/i);
+  assert.match(ownerChat.body.answer, /bukan laba bersih/i);
+  assert.equal(ownerChat.body.lowStockThreshold, 5);
+  assert.ok(Array.isArray(ownerChat.body.lowStockItems));
+  assert.ok(ownerChat.body.lowStockItems.some((item) => item.menuName === 'Nasi Ayam Uji'));
+
+  // Endpoint pemilik tidak boleh diakses pembeli tanpa login
+  const unauthOwnerChat = await request('/reports/ai/chat', {
+    method: 'POST',
+    body: { question: 'Omzet hari ini?' },
+  });
+  assert.equal(unauthOwnerChat.response.status, 401);
+});
+
+test('intent evaluation includes >=10 out-of-context tests and OpenAPI Swagger UI is served', async () => {
+  const intentEval = await request('/reports/ai/intent/evaluate', { token: ownerToken });
+  assert.equal(intentEval.response.status, 200);
+  assert.ok(intentEval.body.testSamples >= 30);
+  assert.ok(intentEval.body.outOfContextReport.totalTested >= 10);
+  assert.equal(intentEval.body.outOfContextReport.passRate, 1);
+
+  const spec = await request('/openapi.json');
+  assert.equal(spec.response.status, 200);
+  assert.ok(spec.body.paths['/orders/chat']);
+  assert.ok(spec.body.paths['/reports/ai/chat']);
+  assert.ok(spec.body.paths['/reports/ai/intent/evaluate']);
+
+  const docsRes = await fetch(`${baseUrl}/docs/`);
+  assert.equal(docsRes.status, 200);
+  const docsHtml = await docsRes.text();
+  assert.match(docsHtml, /swagger-ui/i);
+});
+
+test('Fonnte WhatsApp integration handles outbound send, order phone snapshot, and inbound webhook chatbot reply', async () => {
+  const { normalizeWhatsAppPhone, sendWhatsAppMessage } = await import('../src/services/whatsapp.service.js');
+  assert.equal(normalizeWhatsAppPhone('0812-3456-7890'), '6281234567890');
+
+  const prevDisable = process.env.DISABLE_WHATSAPP_OUTBOUND;
+  const prevUrl = process.env.WHATSAPP_API_URL;
+  const prevKey = process.env.WHATSAPP_API_KEY;
+  const originalFetch = globalThis.fetch;
+
+  const sentCalls = [];
+  try {
+    delete process.env.DISABLE_WHATSAPP_OUTBOUND;
+    process.env.WHATSAPP_API_URL = 'https://api.fonnte.com/send';
+    process.env.WHATSAPP_API_KEY = 'fonnte_test_token';
+
+    globalThis.fetch = async (url, init) => {
+      if (String(url) === 'https://api.fonnte.com/send') {
+        const params = Object.fromEntries(new URLSearchParams(String(init.body)));
+        sentCalls.push({ url, headers: init.headers, body: params });
+        return new Response(JSON.stringify({ status: true, detail: 'success! message in queue' }), { status: 200 });
+      }
+      return originalFetch(url, init);
+    };
+
+    const direct = await sendWhatsAppMessage({ phone: '081234567890', message: 'Tes Fonnte' });
+    assert.equal(direct.sent, true);
+    assert.equal(direct.provider, 'fonnte');
+    assert.equal(sentCalls[0].headers.Authorization, 'fonnte_test_token');
+    assert.deepEqual(sentCalls[0].body, {
+      target: '6281234567890',
+      message: 'Tes Fonnte',
+      countryCode: '62',
+    });
+
+    const sendRes = await request('/orders/whatsapp-send', {
+      method: 'POST',
+      token: ownerToken,
+      body: { phone: '081234567890', message: 'Pesanan siap diambil' },
+    });
+    assert.equal(sendRes.response.status, 200);
+    assert.equal(sendRes.body.sent, true);
+
+    const webhookRes = await request('/webhooks/whatsapp', {
+      method: 'POST',
+      body: { sender: '081234567890', message: 'Berapa harga Nasi Ayam Goreng Kremes?' },
+    });
+    assert.equal(webhookRes.response.status, 200);
+    assert.equal(webhookRes.body.ok, true);
+    assert.match(webhookRes.body.reply, /15\.000/);
+    assert.equal(webhookRes.body.delivery.sent, true);
+
+    // Unauthorized outbound send rejected
+    assert.equal((await request('/orders/whatsapp-send', { method: 'POST', body: { phone: '081234567890', message: 'hi' } })).response.status, 401);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (prevDisable === undefined) delete process.env.DISABLE_WHATSAPP_OUTBOUND;
+    else process.env.DISABLE_WHATSAPP_OUTBOUND = prevDisable;
+    if (prevUrl === undefined) delete process.env.WHATSAPP_API_URL;
+    else process.env.WHATSAPP_API_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.WHATSAPP_API_KEY;
+    else process.env.WHATSAPP_API_KEY = prevKey;
+  }
 });

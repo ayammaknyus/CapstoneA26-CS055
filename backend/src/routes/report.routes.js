@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/http-error.js';
 import { getFinanceReport, saveFinanceSettings } from '../services/finance.service.js';
-import { answerOwnerQuestion, classifyIntent, evaluateIntentClassifier, getMenuRecommendations, getNoteReminders, listAiHistory } from '../services/ai.service.js';
+import { answerOwnerQuestion, callFlaskAiService, classifyIntent, evaluateIntentClassifier, getMenuRecommendations, getNoteReminders, listAiHistory } from '../services/ai.service.js';
 import {
   getAiInsights,
   getDashboardAnalytics,
@@ -64,7 +64,19 @@ router.post('/ai/intent', asyncHandler(async (req, res) => {
   if (!text) {
     return res.status(400).json({ message: 'Teks untuk klasifikasi intent wajib diisi.' });
   }
+  const flaskResult = await callFlaskAiService('/api/ai/intent', { body: { text } });
+  if (flaskResult && flaskResult.classification) {
+    return res.json(flaskResult);
+  }
   res.json({ text, classification: classifyIntent(text), evaluation: evaluateIntentClassifier(), model: 'naive-bayes-local' });
+}));
+
+router.get('/ai/intent/evaluate', asyncHandler(async (_req, res) => {
+  const flaskEval = await callFlaskAiService('/api/ai/intent/evaluate', { method: 'GET' });
+  if (flaskEval && flaskEval.outOfContextReport) {
+    return res.json(flaskEval);
+  }
+  res.json(evaluateIntentClassifier());
 }));
 
 router.post('/ai/chat', asyncHandler(async (req, res) => {

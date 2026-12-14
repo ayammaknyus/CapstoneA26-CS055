@@ -63,4 +63,9 @@ export async function ensureDatabaseMigrations(connection, dbName) {
       'ALTER TABLE orders ADD COLUMN source_order_id BIGINT UNSIGNED NULL AFTER source'
     );
   }
+  if (!await hasColumn(connection, dbName, 'orders', 'customer_phone')) {
+    await connection.query(
+      'ALTER TABLE orders ADD COLUMN customer_phone VARCHAR(30) NULL AFTER customer_name'
+    );
+  }
 }

@@ -15,12 +15,14 @@ export default function OrderSummaryPanel({
   totalItems = 0,
   totalAmount = 0,
   customerName = '',
+  customerPhone = '',
   notes = '',
   error = '',
   fieldErrors = {},
   submitting = false,
   variant = 'sidebar',
   onCustomerNameChange,
+  onCustomerPhoneChange,
   onNotesChange,
   aiText = '',
   aiLoading = false,
@@ -32,6 +34,7 @@ export default function OrderSummaryPanel({
 }) {
   const isSheet = variant === 'sheet';
   const nameError = fieldErrors?.customerName || '';
+  const phoneError = fieldErrors?.customerPhone || '';
   const notesError = fieldErrors?.notes || '';
 
   return (
@@ -199,7 +202,7 @@ export default function OrderSummaryPanel({
         }
       >
         <fieldset className="rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-3">
-          <legend className="px-1 text-xs font-bold text-[#1F1915]">Pesan dengan teks WhatsApp</legend>
+          <legend className="px-1 text-xs font-bold text-[#1F1915]">Pesan dengan teks WhatsApp (salin-tempel manual)</legend>
           <Textarea
             id={`${isSheet ? 'customer' : 'desktop'}-ai-order-text`}
             rows={2}
@@ -232,6 +235,20 @@ export default function OrderSummaryPanel({
               error: nameError,
               onChange: (e) => onCustomerNameChange?.(e.target.value),
               placeholder: 'Contoh: Budi Santoso',
+            }),
+          })}
+
+          {FormField({
+            id: 'customer-phone',
+            label: 'No. WhatsApp (opsional)',
+            error: phoneError,
+            children: Input({
+              id: 'customer-phone',
+              type: 'tel',
+              value: customerPhone,
+              error: phoneError,
+              onChange: (e) => onCustomerPhoneChange?.(e.target.value),
+              placeholder: '081234567890 (untuk notif status WA)',
             }),
           })}
 
