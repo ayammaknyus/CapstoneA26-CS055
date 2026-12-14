@@ -24,18 +24,14 @@ const SAMPLE_ORDERS = [
 
 const SAMPLE_FINANCE_DATA = {
   settings: { initialCapital: 1000000, monthlyOperatingCost: 250000 },
-  menus: [{ id: 'm1', name: 'Nasi Ayam Geprek Original', price: 15000, unitCost: null }],
   period: { startDate: '2026-09-03', endDate: '2026-12-01', observedDays: 90 },
   metrics: {
     revenue: 450000,
-    costOfGoods: null,
-    uncostedItems: 3,
     estimatedMonthlyRevenue: 0,
-    estimatedMonthlyCostOfGoods: null,
     estimatedMonthlyProfit: null,
     estimatedMonthsToBreakEven: null,
   },
-  forecastStatus: 'needs-menu-costs',
+  forecastStatus: 'insufficient-history',
 };
 
 function extractDivByClass(html, classNeedle) {
@@ -153,7 +149,7 @@ test('ReportsPage merender pesan keadaan kosong di kartu mobile maupun tabel saa
   assert.match(emptyReportHtml, /disabled=""[^>]*>[^<]*<svg[^>]*>.*?<\/svg>Ekspor CSV/);
 });
 
-test('ReportsPage menyediakan input modal dan HPP serta menjelaskan data biaya yang belum lengkap', () => {
+test('ReportsPage menyediakan input modal dan biaya operasional kontrak tempat', () => {
   const html = renderToStaticMarkup(React.createElement(ReportsPage, {
     initialOrders: SAMPLE_ORDERS,
     initialFinanceData: SAMPLE_FINANCE_DATA,
@@ -161,9 +157,6 @@ test('ReportsPage menyediakan input modal dan HPP serta menjelaskan data biaya y
 
   assert.ok(html.includes('Modal &amp; Perkiraan Balik Modal'));
   assert.ok(html.includes('Modal awal (Rp)'));
-  assert.ok(html.includes('Biaya operasional bulanan (Rp)'));
-  assert.ok(html.includes('HPP per menu'));
-  assert.ok(html.includes('HPP per porsi Nasi Ayam Geprek Original'));
-  assert.ok(html.includes('3 item terjual belum memiliki HPP'));
+  assert.ok(html.includes('Biaya operasional / kontrak tempat per bulan (Rp)'));
   assert.ok(html.includes('value="1000000"'));
 });

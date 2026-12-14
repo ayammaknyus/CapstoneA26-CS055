@@ -125,10 +125,51 @@ Endpoint admin membutuhkan header `Authorization: Bearer <token>`.
 - Endpoint pelacakan pesanan dan daftar menu tetap dapat diakses tanpa login.
 - Endpoint AI Insight memakai `GEMINI_API_KEY` di backend jika dikonfigurasi. Jika key kosong, API gagal, atau respons Gemini tidak valid, sistem memakai fallback berbasis aturan. API key tidak disimpan atau diproses di frontend.
 - Endpoint pencatatan otomatis hanya menghasilkan draft pesanan. Pesanan baru tetap disimpan melalui `POST /orders` setelah konfirmasi kasir, sehingga stok dan pesanan tervalidasi dalam satu transaksi backend.
-- Tab **Dashboard Analitik** pada aplikasi React menyediakan analitik transaksi live dan tab **Analitik Data Science** yang membaca KPI, tren harian/jam, status pesanan, performa menu, serta preferensi pelanggan dari database. Backend menyinkronkan histori `transaksi_flat.csv` saat mulai; data live dan historis disertakan dalam analitik tersebut.
+- Tab **Dashboard Analitik** pada aplikasi React menyediakan analitik transaksi live dan tab **Analitik Data Science** yang membaca KPI, tren harian/jam, status pesanan, performa menu, preferensi pelanggan, serta prakiraan penjualan 7 hari dari database dan artefak model.
 - Jika `VITE_API_BASE_URL` kosong, frontend tetap menggunakan Mock API `localStorage` untuk pengembangan lokal.
 
-## 6. Pengujian frontend
+## 6. Model prakiraan penjualan
+
+Model pembanding dan evaluasi tersedia di `data-science/models/sales_forecast.py`. Script membaca `data-science/data/transaksi_flat.csv` dan `Dataset A26-CS055.csv`, mengagregasi pendapatan harian, lalu membandingkan:
+
+- Baseline musiman `lag-7`: pendapatan hari diprediksi sama dengan pendapatan tujuh hari sebelumnya.
+- Ridge Regression: memakai lag 1 hari, lag 7 hari, rata-rata rolling 7 hari, dan pola hari dalam seminggu.
+
+Pembagian data dilakukan kronologis: 16 hari terakhir dari periode pelatihan pada model berjalan, 7 hari terakhir sebagai data uji. Hasil aktual pada dataset saat ini:
+
+| Model | MAE | RMSE | MAPE |
+|---|---:|---:|---:|
+| Naive Lag 7 | Rp110.143 | Rp138.151 | 25.41% |
+| Ridge Regression | Rp67.652 | Rp80.601 | 15.26% |
+
+Ridge Regression dipilih karena MAE lebih rendah pada split uji. Prakiraan ini bukan kepastian penjualan. Keterbatasannya adalah data hanya mencakup 30 hari, tidak menggunakan promosi, cuaca, stok habis, hari libur, atau event khusus.
+
+Jalankan dari root workspace:
+
+```bash
+/opt/anaconda3/bin/python data-science/models/sales_forecast.py
+```
+
+Artefak keluarannya:
+
+- `data-science/outputs/sales_forecast.json`: metrik, hasil uji, dan prakiraan 7 hari.
+- `data-science/outputs/sales_forecast.csv`: tabel prakiraan harian.
+
+Install dependency dashboard/model:
+
+```bash
+cd data-science/dashboard
+python3 -m pip install -r requirements.txt
+```
+
+Endpoint terautentikasi:
+
+- `GET /api/reports/forecast`: membaca hasil prakiraan terakhir.
+- `POST /api/reports/forecast/run`: tombol **Hitung Prakiraan** menjalankan model dan memuat hasil terbaru.
+
+Tentukan interpreter Python pada `FORECAST_PYTHON` di `backend/.env`. Interpreter harus memiliki `pandas`, `numpy`, dan `scikit-learn`.
+
+## 7. Pengujian frontend
 
 Dari folder `frontend`, jalankan:
 

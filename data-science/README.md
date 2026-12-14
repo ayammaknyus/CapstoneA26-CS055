@@ -26,6 +26,8 @@ Hasil analisis disimpan dalam folder `outputs/` dengan format CSV.
 | dashboard_performa_menu.csv | Menampilkan performa setiap menu |
 | dashboard_tren_harian.csv | Menampilkan tren penjualan harian |
 | dashboard_tren_jam.csv | Menampilkan tren pesanan berdasarkan jam |
+| sales_forecast.json | Perbandingan model, metrik evaluasi, dan prakiraan pendapatan 7 hari |
+| sales_forecast.csv | Prakiraan pendapatan harian 7 hari ke depan |
 
 ## 4. Dashboard Components
 

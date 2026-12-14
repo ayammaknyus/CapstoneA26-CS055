@@ -428,19 +428,47 @@ export const orderApi = {
     if (!cleanText) throw new Error('Teks pesanan wajib diisi.');
     const menus = loadStore(STORAGE_KEYS.MENUS, SEED_MENUS);
     const items = [];
+    const lowerText = cleanText.toLowerCase();
+    const aliases = {
+      'Nasi Ayam Goreng Kremes': ['kremes', 'keremes', 'goreng kremes', 'ayam kremes'],
+      'Nasi Ayam Goreng Bawang Putih': ['bawang putih', 'bawangputih', 'goreng bawang'],
+      'Nasi Ayam Bakar Kalasan': ['ayam bakar', 'bakar kalasan', 'ayam bakar kalasan'],
+      'Nasi Chicken Katsu': ['chicken katsu', 'ayam katsu', 'katsu ayam'],
+      'Nasi Ayam Bumbu Madura': ['bumbu madura', 'ayam madura', 'madura'],
+      'Nasi Dori Katsu': ['dori katsu', 'ikan dori', 'dori'],
+    };
     for (const menu of menus) {
       if (!menu.available) continue;
-      const escapedName = menu.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const match = cleanText.match(new RegExp(`${escapedName}[^\\d]*(\\d+)?`, 'i'));
-      if (!match) continue;
-      const qty = Math.max(1, Number(match[1] || 1));
+      const menuAliases = aliases[menu.name] || [menu.name];
+      const matchedAlias = menuAliases.find((alias) => lowerText.includes(alias.toLowerCase()));
+      if (!matchedAlias) continue;
+
+      const escapedAlias = matchedAlias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const before = lowerText.match(new RegExp(`(\\d{1,2})\\s*(?:x\\s*)?${escapedAlias}`, 'i'));
+      const after = lowerText.match(new RegExp(`${escapedAlias}\\s*(?:sebanyak\\s*)?(\\d{1,2})`, 'i'));
+      const qty = Math.max(1, Number(before?.[1] || after?.[1] || 1));
+
+      const options = {};
+      if (isChickenMenu(menu)) {
+        if (/paha atas|paha-atas/.test(lowerText)) options.chickenPart = 'pahaAtas';
+        else if (/paha bawah|paha-bawah/.test(lowerText)) options.chickenPart = 'pahaBawah';
+        else if (/sayap/.test(lowerText)) options.chickenPart = 'sayap';
+        else options.chickenPart = 'dada';
+      }
+      if (/daun jeruk|daun-jeruk/.test(lowerText)) options.jenisNasi = 'daun-jeruk';
+      if (/nasi putih|putih semua/.test(lowerText)) options.jenisNasi = 'putih';
+      if (/ga\\s*dicetak|gadicetak|tidak dicetak|jangan dicetak/.test(lowerText)) options.nasiDicetak = 'tidak';
+      else if (/nasi dicetak|nasinya dicetak|dicetak semua/.test(lowerText)) options.nasiDicetak = 'ya';
+      if (/tidak pakai timun|ga pakai timun/.test(lowerText)) options.timun = 'tidak';
+      else if (/pakai timun/.test(lowerText)) options.timun = 'ya';
+
       items.push({
         menuId: menu.id,
         name: menu.name,
         price: menu.price,
         qty,
         subtotal: menu.price * qty,
-        options: isChickenMenu(menu) ? { chickenPart: 'dada' } : undefined,
+        options: Object.keys(options).length ? options : undefined,
       });
     }
     if (!items.length) throw new Error('Mode demo belum menemukan nama menu pada teks pesanan.');
@@ -475,25 +503,10 @@ export const reportApi = {
     const saved = loadStore(STORAGE_KEYS.FINANCE, {
       initialCapital: 0,
       monthlyOperatingCost: 0,
-      menuCosts: {},
     });
-    const [menus, orders] = await Promise.all([menuApi.list(), orderApi.list()]);
+    const orders = await orderApi.list();
     const validOrders = orders.filter((order) => order.status !== 'Dibatalkan');
     const totalRevenue = validOrders.reduce((total, order) => total + order.totalAmount, 0);
-    const menuCosts = menus.map((menu) => ({
-      ...menu,
-      unitCost: saved.menuCosts[menu.id] ?? null,
-    }));
-    const costByMenu = new Map(menuCosts.map((menu) => [menu.id, menu.unitCost]));
-    let totalCostOfGoods = 0;
-    let uncostedItems = 0;
-    for (const order of validOrders) {
-      for (const item of order.items) {
-        const unitCost = costByMenu.get(item.menuId);
-        if (unitCost === null || unitCost === undefined) uncostedItems += item.qty;
-        else totalCostOfGoods += unitCost * item.qty;
-      }
-    }
     const dates = validOrders.map((order) => order.createdAt.slice(0, 10)).sort();
     const startDate = dates[0] || '';
     const endDate = dates.at(-1) || '';
@@ -501,16 +514,10 @@ export const reportApi = {
       ? Math.floor((Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86400000) + 1
       : 0;
     const estimatedMonthlyRevenue = observedDays ? Math.round((totalRevenue / observedDays) * 30) : 0;
-    const estimatedMonthlyCostOfGoods = observedDays && !uncostedItems
-      ? Math.round((totalCostOfGoods / observedDays) * 30)
-      : null;
-    const estimatedMonthlyProfit = estimatedMonthlyCostOfGoods === null
-      ? null
-      : estimatedMonthlyRevenue - estimatedMonthlyCostOfGoods - Number(saved.monthlyOperatingCost || 0);
+    const estimatedMonthlyProfit = estimatedMonthlyRevenue - Number(saved.monthlyOperatingCost || 0);
     const initialCapital = Number(saved.initialCapital || 0);
     let forecastStatus = 'needs-capital';
     if (initialCapital > 0 && observedDays < 90) forecastStatus = 'insufficient-history';
-    else if (initialCapital > 0 && uncostedItems > 0) forecastStatus = 'needs-menu-costs';
     else if (initialCapital > 0 && estimatedMonthlyProfit !== null && estimatedMonthlyProfit <= 0) {
       forecastStatus = 'not-profitable';
     } else if (initialCapital > 0 && estimatedMonthlyProfit > 0) forecastStatus = 'estimated';
@@ -520,14 +527,10 @@ export const reportApi = {
         initialCapital,
         monthlyOperatingCost: Number(saved.monthlyOperatingCost || 0),
       },
-      menus: menuCosts,
       period: { startDate, endDate, observedDays },
       metrics: {
         revenue: totalRevenue,
-        costOfGoods: uncostedItems ? null : totalCostOfGoods,
-        uncostedItems,
         estimatedMonthlyRevenue,
-        estimatedMonthlyCostOfGoods,
         estimatedMonthlyProfit,
         estimatedMonthsToBreakEven: forecastStatus === 'estimated'
           ? Number((initialCapital / estimatedMonthlyProfit).toFixed(1))
@@ -547,10 +550,6 @@ export const reportApi = {
     saveStore(STORAGE_KEYS.FINANCE, {
       initialCapital: Number(payload.initialCapital),
       monthlyOperatingCost: Number(payload.monthlyOperatingCost),
-      menuCosts: Object.fromEntries(payload.menuCosts.map(({ menuId, unitCost }) => [
-        menuId,
-        unitCost === null || unitCost === '' ? null : Number(unitCost),
-      ])),
     });
     return reportApi.getFinanceReport();
   },
@@ -590,6 +589,63 @@ export const reportApi = {
         : 'Kemarin tidak ada catatan pelanggan.',
       reminders: [...new Set(lastWeekNotes)].map((note) => `Catatan pada hari yang sama minggu lalu: ${note}`),
       source: 'rules',
+    };
+  },
+
+  async runSalesForecast() {
+    if (!USE_MOCK) {
+      return request('/reports/forecast/run', { method: 'POST' });
+    }
+    return reportApi.getSalesForecast();
+  },
+
+  async getSalesForecast() {
+    if (!USE_MOCK) return request('/reports/forecast');
+    return {
+      period: { startDate: '2026-11-02', endDate: '2026-12-01', days: 30 },
+      split: { trainDays: 16, testDays: 7, method: 'chronological split, latest 7 days as test' },
+      models: {
+        naive_lag_7: { mae: 110142.857, rmse: 138150.539, mape: 25.4067 },
+        ridge_regression: { mae: 67651.602, rmse: 80600.664, mape: 15.2636 },
+      },
+      chosenModel: 'ridge-regression',
+      testResults: [],
+      forecast: [
+        { date: '2026-12-02', revenue: 475279 },
+        { date: '2026-12-03', revenue: 521962 },
+        { date: '2026-12-04', revenue: 541681 },
+        { date: '2026-12-05', revenue: 550081 },
+        { date: '2026-12-06', revenue: 524117 },
+        { date: '2026-12-07', revenue: 473888 },
+        { date: '2026-12-08', revenue: 459874 },
+      ],
+      topMenus: [],
+      disclaimer: 'Perkiraan berbasis data historis; bukan kepastian penjualan.',
+    };
+  },
+
+  async getAiHistory(limit = 20) {
+    if (!USE_MOCK) return request(`/reports/ai/history?limit=${encodeURIComponent(limit)}`);
+    return [];
+  },
+
+  async classifyIntent(text) {
+    if (!USE_MOCK) {
+      return request('/reports/ai/intent', {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      });
+    }
+    const lower = String(text || '').toLowerCase();
+    let intent = 'di_luar_konteks';
+    if (/pesan|beli|tambah|keranjang/.test(lower)) intent = 'pemesanan';
+    else if (/harga|menu|stok|tersedia/.test(lower)) intent = 'produk';
+    else if (/komplain|keluhan|lambat|salah|tidak sesuai/.test(lower)) intent = 'keluhan';
+    return {
+      text,
+      classification: { intent, confidence: 0.75, scores: {} },
+      evaluation: { testSamples: 8, accuracy: 1, confusionMatrix: {} },
+      model: 'naive-bayes-local',
     };
   },
 

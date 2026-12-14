@@ -270,18 +270,12 @@ test('reportApi menyimpan dan memuat ulang pengaturan modal pada mock mode', asy
   const saved = await reportApi.saveFinanceSettings({
     initialCapital: 1000000,
     monthlyOperatingCost: 250000,
-    menuCosts: menus.map((menu, index) => ({
-      menuId: menu.id,
-      unitCost: index === 0 ? 8000 : null,
-    })),
   });
 
   assert.equal(saved.settings.initialCapital, 1000000);
   assert.equal(saved.settings.monthlyOperatingCost, 250000);
-  assert.equal(saved.menus.find((menu) => menu.id === menus[0].id).unitCost, 8000);
   assert.equal(globalThis.localStorage.getItem(STORAGE_KEYS.FINANCE) !== null, true);
 
   const loaded = await reportApi.getFinanceReport();
   assert.equal(loaded.settings.initialCapital, 1000000);
-  assert.equal(loaded.menus.find((menu) => menu.id === menus[0].id).unitCost, 8000);
 });

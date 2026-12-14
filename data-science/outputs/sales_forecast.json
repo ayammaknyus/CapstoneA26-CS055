@@ -1,0 +1,127 @@
+{
+  "period": {
+    "startDate": "2026-11-02",
+    "endDate": "2026-12-01",
+    "days": 30
+  },
+  "split": {
+    "trainDays": 16,
+    "testDays": 7,
+    "method": "chronological split, latest 7 days as test"
+  },
+  "models": {
+    "naive_lag_7": {
+      "mae": 110142.85714285714,
+      "rmse": 138150.53900934092,
+      "mape": 25.40673557568038
+    },
+    "ridge_regression": {
+      "mae": 67651.60179840197,
+      "rmse": 80600.66430925473,
+      "mape": 15.26358901828783
+    }
+  },
+  "chosenModel": "ridge-regression",
+  "testResults": [
+    {
+      "date": "2026-11-25",
+      "actual": 557000,
+      "naive_lag_7": 420000,
+      "ridge_regression": 475102
+    },
+    {
+      "date": "2026-11-26",
+      "actual": 490000,
+      "naive_lag_7": 546000,
+      "ridge_regression": 505447
+    },
+    {
+      "date": "2026-11-27",
+      "actual": 632000,
+      "naive_lag_7": 612000,
+      "ridge_regression": 540130
+    },
+    {
+      "date": "2026-11-28",
+      "actual": 499000,
+      "naive_lag_7": 689000,
+      "ridge_regression": 521916
+    },
+    {
+      "date": "2026-11-29",
+      "actual": 349000,
+      "naive_lag_7": 604000,
+      "ridge_regression": 502877
+    },
+    {
+      "date": "2026-11-30",
+      "actual": 424000,
+      "naive_lag_7": 437000,
+      "ridge_regression": 484921
+    },
+    {
+      "date": "2026-12-01",
+      "actual": 409000,
+      "naive_lag_7": 509000,
+      "ridge_regression": 455631
+    }
+  ],
+  "forecast": [
+    {
+      "date": "2026-12-02",
+      "revenue": 475279
+    },
+    {
+      "date": "2026-12-03",
+      "revenue": 521962
+    },
+    {
+      "date": "2026-12-04",
+      "revenue": 541681
+    },
+    {
+      "date": "2026-12-05",
+      "revenue": 550081
+    },
+    {
+      "date": "2026-12-06",
+      "revenue": 524117
+    },
+    {
+      "date": "2026-12-07",
+      "revenue": 473888
+    },
+    {
+      "date": "2026-12-08",
+      "revenue": 459874
+    }
+  ],
+  "topMenus": [
+    {
+      "name": "Nasi Ayam Goreng Kremes",
+      "qty": 256,
+      "revenue": 3840000
+    },
+    {
+      "name": "Nasi Ayam Goreng Bawang Putih",
+      "qty": 196,
+      "revenue": 2940000
+    },
+    {
+      "name": "Nasi Chicken Katsu",
+      "qty": 171,
+      "revenue": 2565000
+    },
+    {
+      "name": "Nasi Ayam Bakar Kalasan",
+      "qty": 155,
+      "revenue": 2325000
+    },
+    {
+      "name": "Nasi Dori Katsu",
+      "qty": 117,
+      "revenue": 1755000
+    }
+  ],
+  "disclaimer": "Perkiraan berbasis data historis; bukan kepastian penjualan."
+}

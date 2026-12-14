@@ -52,7 +52,7 @@ function AnalyticsSourceTabs({ activeTab, onChange }) {
   );
 }
 
-function DataScienceSnapshot({ data, loading, error, onRetry }) {
+function DataScienceSnapshot({ data, loading, error, onRetry, salesForecast, loadingSalesForecast, salesForecastError, onRetrySalesForecast, onRunSalesForecast }) {
   if (loading) {
     return <p role="status" className="text-sm text-[#6B5E54]">Memuat analitik transaksi historis...</p>;
   }
@@ -70,6 +70,10 @@ function DataScienceSnapshot({ data, loading, error, onRetry }) {
   const maxHourlyOrders = Math.max(...hourlySales.map((hour) => hour.orders), 1);
   const maxMenuQty = Math.max(...topMenus.map((menu) => menu.qty), 1);
   const totalStatusOrders = statuses.reduce((sum, item) => sum + item.orders, 0);
+  const forecastRows = salesForecast?.forecast || [];
+  const maxForecastRevenue = Math.max(...forecastRows.map((item) => item.revenue), 1);
+  const forecastModelKey = salesForecast?.chosenModel?.replaceAll('-', '_') || null;
+  const forecastModelMetrics = forecastModelKey ? salesForecast?.models?.[forecastModelKey] : null;
 
   return (
     <div className="space-y-5">
@@ -80,6 +84,47 @@ function DataScienceSnapshot({ data, loading, error, onRetry }) {
           Data diperbarui otomatis dari database transaksi.
         </p>
       </div>
+
+      {loadingSalesForecast ? (
+        <p role="status" className="text-sm text-[#6B5E54]">Memuat prakiraan penjualan...</p>
+      ) : salesForecast && salesForecast.forecast?.length ? (
+        <Card as="section" padding="md">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="text-sm font-bold text-[#1F1915]">Prakiraan Penjualan 7 Hari</h3>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={loadingSalesForecast}
+              onClick={onRunSalesForecast}
+            >
+              {loadingSalesForecast ? 'Menghitung...' : 'Hitung Prakiraan'}
+            </Button>
+          </div>
+          <p className="mb-4 mt-1 text-xs text-[#6B5E54]">
+            Model terpilih: {salesForecast.chosenModel === 'ridge-regression' ? 'Ridge Regression' : 'Baseline Lag 7'}.
+            {' '}MAE uji {formatRupiah(Math.round(forecastModelMetrics?.mae || 0))},
+            RMSE {formatRupiah(Math.round(forecastModelMetrics?.rmse || 0))}.
+          </p>
+          <div className="grid grid-cols-7 items-end gap-1.5 h-44 sm:gap-3 pt-2" role="list" aria-label="Prakiraan pendapatan tujuh hari">
+            {forecastRows.map((item) => {
+              const height = Math.max((item.revenue / maxForecastRevenue) * 100, 4);
+              return (
+                <div key={item.date} role="listitem" className="flex h-full min-w-0 flex-col items-center justify-end gap-1">
+                  <span className="text-[9px] sm:text-[10px] text-[#6B5E54] tabular-nums">{Math.round(item.revenue / 1000)}rb</span>
+                  <div className="w-full max-w-9 rounded-t bg-[#2D6A4F]" style={{ height: `${height}%` }} title={`${formatShortDate(item.date)}: ${formatRupiah(item.revenue)}`} />
+                  <span className="text-[9px] sm:text-[10px] text-[#6B5E54]">{formatShortDate(item.date)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-xs text-[#6B5E54]">{salesForecast.disclaimer}</p>
+        </Card>
+      ) : salesForecastError ? (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4">
+          <p className="text-sm text-red-900">{salesForecastError}</p>
+          <Button className="mt-3" onClick={onRetrySalesForecast}>Coba Lagi</Button>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
@@ -261,6 +306,11 @@ export default function DashboardAnalytics({
   loadingDataScience = false,
   dataScienceError = '',
   onRetryDataScience,
+  salesForecast,
+  loadingSalesForecast = false,
+  salesForecastError = '',
+  onRetrySalesForecast,
+  onRunSalesForecast,
   initialTab = 'live',
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -275,6 +325,11 @@ export default function DashboardAnalytics({
               loading={loadingDataScience}
               error={dataScienceError}
               onRetry={onRetryDataScience}
+              salesForecast={salesForecast}
+              loadingSalesForecast={loadingSalesForecast}
+              salesForecastError={salesForecastError}
+              onRetrySalesForecast={onRetrySalesForecast}
+              onRunSalesForecast={onRunSalesForecast}
             />
           : <p role="status" className="text-sm text-[#6B5E54]">Memuat analisis penjualan...</p>}
       </div>
@@ -291,6 +346,11 @@ export default function DashboardAnalytics({
             loading={loadingDataScience}
             error={dataScienceError}
             onRetry={onRetryDataScience}
+            salesForecast={salesForecast}
+            loadingSalesForecast={loadingSalesForecast}
+            salesForecastError={salesForecastError}
+            onRetrySalesForecast={onRetrySalesForecast}
+            onRunSalesForecast={onRunSalesForecast}
           />
         ) : (
           <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4">
@@ -310,6 +370,11 @@ export default function DashboardAnalytics({
         loading={loadingDataScience}
         error={dataScienceError}
         onRetry={onRetryDataScience}
+        salesForecast={salesForecast}
+        loadingSalesForecast={loadingSalesForecast}
+        salesForecastError={salesForecastError}
+        onRetrySalesForecast={onRetrySalesForecast}
+        onRunSalesForecast={onRunSalesForecast}
       />
     </div>
   );

@@ -22,6 +22,9 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
   const [dataScienceAnalytics, setDataScienceAnalytics] = useState(null);
   const [loadingDataScienceAnalytics, setLoadingDataScienceAnalytics] = useState(false);
   const [dataScienceAnalyticsError, setDataScienceAnalyticsError] = useState('');
+  const [salesForecast, setSalesForecast] = useState(null);
+  const [loadingSalesForecast, setLoadingSalesForecast] = useState(false);
+  const [salesForecastError, setSalesForecastError] = useState('');
   const [aiInsight, setAiInsight] = useState(null);
   const [aiError, setAiError] = useState('');
   const [loadingAi, setLoadingAi] = useState(true);
@@ -49,6 +52,31 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
       setDataScienceAnalyticsError(err.message || 'Analitik Data Science gagal dimuat.');
     } finally {
       if (showLoading) setLoadingDataScienceAnalytics(false);
+    }
+  }
+
+  async function loadSalesForecast({ showLoading = true } = {}) {
+    if (showLoading) setLoadingSalesForecast(true);
+    setSalesForecastError('');
+    try {
+      setSalesForecast(await reportApi.getSalesForecast());
+    } catch (err) {
+      if (showLoading) setSalesForecast(null);
+      setSalesForecastError(err.message || 'Prakiraan penjualan gagal dimuat.');
+    } finally {
+      if (showLoading) setLoadingSalesForecast(false);
+    }
+  }
+
+  async function runSalesForecast() {
+    setLoadingSalesForecast(true);
+    setSalesForecastError('');
+    try {
+      setSalesForecast(await reportApi.runSalesForecast());
+    } catch (err) {
+      setSalesForecastError(err.message || 'Prakiraan penjualan gagal dihitung.');
+    } finally {
+      setLoadingSalesForecast(false);
     }
   }
 
@@ -103,6 +131,7 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
     if (activeView === 'analytics') {
       if (!analytics && !loadingAnalytics) loadAnalytics();
       if (!dataScienceAnalytics) loadDataScienceAnalytics();
+      if (!salesForecast) loadSalesForecast();
     }
   }, [activeView]);
 
@@ -111,6 +140,7 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
     const refreshAnalytics = () => {
       void loadAnalytics({ showLoading: false });
       void loadDataScienceAnalytics({ showLoading: false });
+      void loadSalesForecast({ showLoading: false });
     };
     const intervalId = window.setInterval(refreshAnalytics, 30_000);
     window.addEventListener('focus', refreshAnalytics);
@@ -163,6 +193,11 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
           loadingDataScience={loadingDataScienceAnalytics}
           dataScienceError={dataScienceAnalyticsError}
           onRetryDataScience={loadDataScienceAnalytics}
+          salesForecast={salesForecast}
+          loadingSalesForecast={loadingSalesForecast}
+          salesForecastError={salesForecastError}
+          onRetrySalesForecast={loadSalesForecast}
+          onRunSalesForecast={runSalesForecast}
         />
       ) : loadingSummary ? (
         <p role="status" className="text-sm text-[#6B5E54]">Memuat ringkasan penjualan...</p>

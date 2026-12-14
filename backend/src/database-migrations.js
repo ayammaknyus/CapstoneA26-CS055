@@ -20,6 +20,20 @@ async function hasIndex(connection, dbName, tableName, indexName) {
 
 export async function ensureDatabaseMigrations(connection, dbName) {
   await connection.query(
+    `CREATE TABLE IF NOT EXISTS ai_history (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      service VARCHAR(40) NOT NULL,
+      source VARCHAR(20) NOT NULL DEFAULT 'rules',
+      source_detail VARCHAR(255) NOT NULL DEFAULT '',
+      input_text TEXT NULL,
+      output_json JSON NULL,
+      created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      PRIMARY KEY (id),
+      KEY idx_ai_history_service (service),
+      KEY idx_ai_history_created_at (created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+  );
+  await connection.query(
     `CREATE TABLE IF NOT EXISTS finance_settings (
       id TINYINT UNSIGNED NOT NULL,
       initial_capital BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -28,16 +42,7 @@ export async function ensureDatabaseMigrations(connection, dbName) {
       PRIMARY KEY (id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
   );
-  await connection.query(
-    `CREATE TABLE IF NOT EXISTS menu_costs (
-      menu_id VARCHAR(36) NOT NULL,
-      unit_cost BIGINT UNSIGNED NOT NULL,
-      updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-      PRIMARY KEY (menu_id),
-      CONSTRAINT fk_menu_costs_menu FOREIGN KEY (menu_id)
-        REFERENCES menus (id) ON DELETE CASCADE ON UPDATE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
-  );
+  await connection.query('DROP TABLE IF EXISTS menu_costs');
   await connection.query('INSERT IGNORE INTO finance_settings (id) VALUES (1)');
 
   if (!await hasColumn(connection, dbName, 'menus', 'stok_umum')) {

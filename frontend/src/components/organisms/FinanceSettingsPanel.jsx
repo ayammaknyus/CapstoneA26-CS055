@@ -14,9 +14,6 @@ function forecastMessage(data) {
   if (forecastStatus === 'insufficient-history') {
     return `Data baru mencakup ${period.observedDays} hari. Minimal 90 hari data transaksi diperlukan.`;
   }
-  if (forecastStatus === 'needs-menu-costs') {
-    return `${metrics.uncostedItems} item terjual belum memiliki HPP. Lengkapi biaya menu yang terjual untuk menghitung laba.`;
-  }
   if (forecastStatus === 'not-profitable') {
     return 'Estimasi laba bulanan belum positif, jadi waktu balik modal belum dapat diproyeksikan.';
   }
@@ -56,14 +53,6 @@ export default function FinanceSettingsPanel({ initialData = null }) {
     }));
   }
 
-  function updateMenuCost(menuId, value) {
-    setSaved(false);
-    setData((current) => ({
-      ...current,
-      menus: current.menus.map((menu) => (menu.id === menuId ? { ...menu, unitCost: value } : menu)),
-    }));
-  }
-
   async function handleSave(event) {
     event.preventDefault();
     setError('');
@@ -73,10 +62,6 @@ export default function FinanceSettingsPanel({ initialData = null }) {
       const report = await reportApi.saveFinanceSettings({
         initialCapital: Number(data.settings.initialCapital),
         monthlyOperatingCost: Number(data.settings.monthlyOperatingCost),
-        menuCosts: data.menus.map((menu) => ({
-          menuId: menu.id,
-          unitCost: menu.unitCost === '' || menu.unitCost === null ? null : Number(menu.unitCost),
-        })),
       });
       setData(report);
       setSaved(true);
@@ -92,7 +77,7 @@ export default function FinanceSettingsPanel({ initialData = null }) {
       <div className="mb-5">
         <h2 className="text-base font-bold text-[#1F1915]">Modal & Perkiraan Balik Modal</h2>
         <p className="mt-1 text-xs text-[#6B5E54]">
-          Isi modal awal, biaya operasional bulanan, dan HPP per menu untuk memperkirakan laba.
+          Isi modal awal dan biaya operasional atau kontrak tempat bulanan untuk memperkirakan laba.
         </p>
       </div>
 
@@ -120,7 +105,7 @@ export default function FinanceSettingsPanel({ initialData = null }) {
                     className="tabular-nums"
                   />
                 </FormField>
-                <FormField id="monthly-operating-cost" label="Biaya operasional bulanan (Rp)">
+                <FormField id="monthly-operating-cost" label="Biaya operasional / kontrak tempat per bulan (Rp)">
                   <Input
                     id="monthly-operating-cost"
                     type="number"
@@ -134,31 +119,6 @@ export default function FinanceSettingsPanel({ initialData = null }) {
                 </FormField>
               </div>
 
-              <div className="border-t border-[#E7DFD3] pt-4">
-                <h3 className="text-sm font-bold text-[#1F1915]">HPP per menu</h3>
-                <p className="mb-3 mt-1 text-xs text-[#6B5E54]">Biaya bahan untuk satu porsi. Kosongkan jika belum diketahui.</p>
-                <div className="space-y-3">
-                  {data.menus.map((menu) => (
-                    <div key={menu.id} className="grid grid-cols-[minmax(0,1fr)_minmax(120px,180px)] items-center gap-3">
-                      <div className="min-w-0">
-                        <p className="break-words text-sm font-medium text-[#352C26]">{menu.name}</p>
-                        <p className="text-xs text-[#6B5E54]">Harga jual {formatRupiah(menu.price)}</p>
-                      </div>
-                      <Input
-                        id={`menu-cost-${menu.id}`}
-                        type="number"
-                        min="0"
-                        step="500"
-                        aria-label={`HPP per porsi ${menu.name}`}
-                        value={menu.unitCost ?? ''}
-                        onChange={(event) => updateMenuCost(menu.id, event.target.value)}
-                        placeholder="HPP per porsi"
-                        className="tabular-nums"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
 
             <aside className="space-y-3 border-t border-[#E7DFD3] pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">

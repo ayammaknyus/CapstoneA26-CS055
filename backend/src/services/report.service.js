@@ -1,5 +1,16 @@
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pool from '../config/database.js';
-import { generateGeminiJson } from './ai.service.js';
+import { generateGeminiJson, listAiHistory, saveAiHistory } from './ai.service.js';
+
+const reportDir = path.dirname(fileURLToPath(import.meta.url));
+const FORECAST_PATH = path.resolve(reportDir, '../../../data-science/outputs/sales_forecast.json');
+const FORECAST_SCRIPT = path.resolve(reportDir, '../../../data-science/models/sales_forecast.py');
+const FORECAST_PYTHON = process.env.FORECAST_PYTHON || '/opt/anaconda3/bin/python';
+const execFileAsync = promisify(execFile);
 
 function dateKey(date) {
   return date.toISOString().slice(0, 10);
@@ -57,6 +68,46 @@ export async function getDashboardSummary() {
   };
 }
 
+export async function runSalesForecast() {
+  try {
+    await execFileAsync(FORECAST_PYTHON, [FORECAST_SCRIPT], {
+      timeout: 120000,
+      maxBuffer: 1024 * 1024,
+      cwd: path.resolve(reportDir, '../../..'),
+    });
+    return getSalesForecast();
+  } catch (error) {
+    return {
+      period: { startDate: '', endDate: '', days: 0 },
+      split: { trainDays: 0, testDays: 0, method: 'Belum tersedia' },
+      models: {},
+      chosenModel: null,
+      testResults: [],
+      forecast: [],
+      topMenus: [],
+      disclaimer: `Prakiraan gagal dihitung: ${error.stderr || error.message}`,
+    };
+  }
+}
+
+export async function getSalesForecast() {
+  try {
+    const raw = await readFile(FORECAST_PATH, 'utf8');
+    return JSON.parse(raw);
+  } catch {
+    return {
+      period: { startDate: '', endDate: '', days: 0 },
+      split: { trainDays: 0, testDays: 0, method: 'Belum tersedia' },
+      models: {},
+      chosenModel: null,
+      testResults: [],
+      forecast: [],
+      topMenus: [],
+      disclaimer: 'Artefak prakiraan belum tersedia. Jalankan model sales_forecast.py.',
+    };
+  }
+}
+
 export async function getAiInsights() {
   const analytics = await getDashboardAnalytics();
   const { period, metrics } = analytics;
@@ -68,7 +119,9 @@ export async function getAiInsights() {
   };
 
   if (metrics.totalTransactions === 0) {
-    return { ...fallback, source: 'rules', sourceDetail: 'Belum ada transaksi dalam 7 hari terakhir.' };
+    const emptyOutput = { ...fallback, source: 'rules', sourceDetail: 'Belum ada transaksi dalam 7 hari terakhir.' };
+    await saveAiHistory('ai-insight', JSON.stringify({ period, metrics }), emptyOutput, emptyOutput.source, emptyOutput.sourceDetail);
+    return emptyOutput;
   }
 
   const prompt = `Rangkai AI Insight untuk pemilik warung dari fakta berikut.
@@ -76,7 +129,9 @@ Angka, nama menu, dan status hanya boleh berasal dari fakta ini.
 Balas JSON: {"summary":"ringkasan 1-2 kalimat","recommendations":["rekomendasi maksimal 3"]}
 Fakta: ${JSON.stringify({ period, metrics, topMenus: analytics.topMenus })}`;
 
-  return generateGeminiJson(prompt, fallback);
+  const output = await generateGeminiJson(prompt, fallback);
+  await saveAiHistory('ai-insight', JSON.stringify({ period, metrics, topMenus: analytics.topMenus }), output, output.source, output.sourceDetail);
+  return output;
 }
 
 export async function getDashboardAnalytics() {

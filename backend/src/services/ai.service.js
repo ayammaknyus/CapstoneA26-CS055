@@ -3,6 +3,115 @@ import { HttpError } from '../utils/http-error.js';
 
 const DEFAULT_MODEL = 'gemini-2.0-flash';
 
+async function saveAiHistory(service, inputText, output, source, sourceDetail = '') {
+  try {
+    await pool.execute(
+      `INSERT INTO ai_history (service, source, source_detail, input_text, output_json)
+       VALUES (?, ?, ?, ?, ?)`,
+      [service, source, String(sourceDetail || '').slice(0, 255), String(inputText || '').slice(0, 5000), JSON.stringify(output)]
+    );
+  } catch {
+    // Riwayat tidak boleh menggagalkan layanan AI utama.
+  }
+}
+
+export async function listAiHistory(limit = 20) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 100);
+  const [rows] = await pool.query(
+    `SELECT id, service, source, source_detail, input_text, output_json, created_at
+     FROM ai_history
+     ORDER BY created_at DESC, id DESC
+     LIMIT ?`,
+    [safeLimit]
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    service: row.service,
+    source: row.source,
+    sourceDetail: row.source_detail,
+    inputText: row.input_text || '',
+    output: row.output_json || null,
+    createdAt: row.created_at,
+  }));
+}
+
+const INTENT_TRAINING = [
+  ['menu ada apa', 'produk'], ['berapa harga ayam goreng', 'produk'], ['ayam tersedia tidak', 'produk'], ['menu paling enak', 'produk'],
+  ['pesan dua ayam', 'pemesanan'], ['mau beli nasi', 'pemesanan'], ['pesanan ini bungkus', 'pemesanan'], ['tambah satu es teh', 'pemesanan'],
+  ['pesananku lama sekali', 'keluhan'], ['pesanan salah', 'keluhan'], ['makanan tidak sesuai', 'keluhan'], ['komplain stok habis', 'keluhan'],
+  ['cuaca hari ini', 'di_luar_konteks'], ['siapa presiden', 'di_luar_konteks'], ['hasil pertandingan bola', 'di_luar_konteks'], ['ceritakan lelucon', 'di_luar_konteks'],
+];
+
+function intentTokens(text) {
+  return String(text || '').toLowerCase().replace(/[^a-z0-9\s]/gi, ' ').split(/\s+/).filter((token) => token.length >= 3);
+}
+
+function trainIntentModel() {
+  const vocabulary = new Set();
+  const documentCounts = {};
+  const tokenCounts = {};
+  for (const [text, label] of INTENT_TRAINING) {
+    documentCounts[label] = (documentCounts[label] || 0) + 1;
+    tokenCounts[label] ||= {};
+    for (const token of intentTokens(text)) {
+      vocabulary.add(token);
+      tokenCounts[label][token] = (tokenCounts[label][token] || 0) + 1;
+    }
+  }
+  return { vocabulary, documentCounts, tokenCounts, totalDocuments: INTENT_TRAINING.length };
+}
+
+const INTENT_MODEL = trainIntentModel();
+
+export function classifyIntent(text) {
+  const tokens = intentTokens(text);
+  const labels = ['produk', 'pemesanan', 'keluhan', 'di_luar_konteks'];
+  let best = 'di_luar_konteks';
+  let bestScore = Number.NEGATIVE_INFINITY;
+  let scores = {};
+  for (const label of labels) {
+    const documentCount = INTENT_MODEL.documentCounts[label] || 0;
+    let score = Math.log(documentCount / INTENT_MODEL.totalDocuments);
+    const tokenCount = INTENT_MODEL.tokenCounts[label] || {};
+    const totalTokens = Object.values(tokenCount).reduce((sum, count) => sum + count, 0);
+    for (const token of tokens) {
+      const frequency = tokenCount[token] || 0;
+      score += Math.log((frequency + 1) / (totalTokens + INTENT_MODEL.vocabulary.size));
+    }
+    scores[label] = score;
+    if (score > bestScore) {
+      bestScore = score;
+      best = label;
+    }
+  }
+  const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const confidence = sorted[0] && sorted[1]
+    ? Math.max(0, Math.min(1, 1 / (1 + Math.exp(sorted[1][1] - sorted[0][1]))))
+    : 1;
+  return { intent: best, confidence: Number(confidence.toFixed(3)), scores };
+}
+
+export function evaluateIntentClassifier() {
+  const testData = [
+    ['harga nasi ayam', 'produk'], ['apa menu hari ini', 'produk'],
+    ['mau pesan dua menu', 'pemesanan'], ['tambah pesanan', 'pemesanan'],
+    ['pesanan saya terlambat', 'keluhan'], ['makanan salah', 'keluhan'],
+    ['siapa anda', 'di_luar_konteks'], ['cuaca sekarang', 'di_luar_konteks'],
+  ];
+  const matrix = { produk: {}, pemesanan: {}, keluhan: {}, di_luar_konteks: {} };
+  let correct = 0;
+  for (const [text, expected] of testData) {
+    const predicted = classifyIntent(text).intent;
+    matrix[expected][predicted] = (matrix[expected][predicted] || 0) + 1;
+    if (predicted === expected) correct += 1;
+  }
+  return {
+    testSamples: testData.length,
+    accuracy: Number((correct / testData.length).toFixed(3)),
+    confusionMatrix: matrix,
+  };
+}
+
 function cleanJson(text) {
   return String(text || '')
     .replace(/^```(?:json)?/i, '')
@@ -85,13 +194,68 @@ Fakta: ${JSON.stringify({ menus })}`;
     .filter((item) => !menus.length || knownNames.has(menus.find((menu) => item.includes(menu.name))?.name));
   if (!result.recommendations.length) result.recommendations = fallback.recommendations;
 
-  return { ...result, menus };
+  const output = { ...result, menus };
+  await saveAiHistory('menu-recommendations', JSON.stringify({ menus }), output, output.source, output.sourceDetail);
+  return output;
+}
+
+function normalizeChickenPart(value = '') {
+  const lower = String(value).toLowerCase().replace(/_/g, '-').replace(/\s+/g, ' ').trim();
+  if (lower.includes('paha atas') || lower.includes('paha-atas')) return 'pahaAtas';
+  if (lower.includes('paha bawah') || lower.includes('paha-bawah')) return 'pahaBawah';
+  if (lower.includes('sayap')) return 'sayap';
+  if (lower.includes('dada')) return 'dada';
+  return null;
+}
+
+function normalizeRiceOptions(options = {}, text = '') {
+  const lower = `${JSON.stringify(options)} ${text}`.toLowerCase();
+  const result = {};
+
+  if (/dada yang gede|yang gede|paha (atas|bawah)/.test(lower) && !options.chickenPart) {
+    const part = lower.match(/dada|paha atas|paha bawah|sayap/)?.[0];
+    const normalizedPart = normalizeChickenPart(part);
+    if (normalizedPart) result.chickenPart = normalizedPart;
+  }
+
+  if (lower.includes('daun jeruk') || lower.includes('daun-jeruk')) result.jenisNasi = 'daun-jeruk';
+  if (/nasi putih|putih semua/.test(lower)) result.jenisNasi = 'putih';
+
+  if (/ga\s*dicetak|gadicetak|tidak dicetak|jangan dicetak|nasi tidak cetak/.test(lower)) {
+    result.nasiDicetak = 'tidak';
+  } else if (/nasi dicetak|nasinya dicetak|dicetak semua|dicetak ya/.test(lower)) {
+    result.nasiDicetak = 'ya';
+  }
+
+  if (/tidak pakai timun|ga pakai timun|gak pakai timun/.test(lower)) result.timun = 'tidak';
+  if (/pakai timun/.test(lower)) result.timun = 'ya';
+
+  return result;
+}
+
+function findMenuAlias(text, menus) {
+  const lower = String(text).toLowerCase();
+  const aliases = [
+    ['Nasi Ayam Goreng Kremes', ['kremes', 'keremes', 'goreng kremes', 'ayam kremes']],
+    ['Nasi Ayam Goreng Bawang Putih', ['bawang putih', 'bawangputih', 'goreng bawang']],
+    ['Nasi Ayam Bakar Kalasan', ['ayam bakar', 'bakar kalasan', 'ayam bakar kalasan']],
+    ['Nasi Chicken Katsu', ['chicken katsu', 'ayam katsu', 'katsu ayam']],
+    ['Nasi Ayam Bumbu Madura', ['bumbu madura', 'ayam madura', 'madura']],
+    ['Nasi Dori Katsu', ['dori katsu', 'ikan dori', 'dori']],
+  ];
+
+  for (const [menuName, menuAliases] of aliases) {
+    const menu = menus.find((item) => item.name === menuName);
+    if (!menu) continue;
+    if (menuAliases.some((alias) => lower.includes(alias))) return menu;
+  }
+  return menus.find((item) => lower.includes(item.name.toLowerCase())) || null;
 }
 
 export async function draftAutomaticOrder(text) {
   const cleanText = String(text || '').trim();
   if (!cleanText) throw new HttpError(400, 'Teks pesanan wajib diisi.');
-  if (cleanText.length > 1000) throw new HttpError(400, 'Teks pesanan maksimal 1000 karakter.');
+  if (cleanText.length > 5000) throw new HttpError(400, 'Teks pesanan maksimal 5000 karakter.');
 
   const [rows] = await pool.query(
     'SELECT id, name, category, price, available, stok_umum, stok_dada, stok_paha_bawah, stok_sayap, stok_paha_atas FROM menus'
@@ -109,48 +273,84 @@ export async function draftAutomaticOrder(text) {
     notes: cleanText,
     items: [],
   };
-  const prompt = `Ubah teks pesanan kasir menjadi JSON.
-Teks: ${JSON.stringify(cleanText)}
-Menu yang tersedia: ${JSON.stringify(menus)}
-Pilihan bagian ayam: dada, paha-bawah, paha-atas, sayap.
-Pilihan jenis nasi dan sambal boleh disimpan sebagai teks catatan.
-Balas JSON: {"customerName":"","notes":"","items":[{"menuName":"nama persis dari daftar","qty":1,"chickenPart":"dada atau kosong"}]}
-Aturan: gunakan nama menu persis dari daftar, jangan menambah menu, qty harus bilangan positif, dan semua item harus tersedia.`;
+  const prompt = `Ubah chat pesanan kasir menjadi JSON pesanan.
+Teks chat: ${JSON.stringify(cleanText)}
+Menu persis yang tersedia: ${JSON.stringify(menus)}
+Alias umum: keremes/kremes = Nasi Ayam Goreng Kremes; bawang putih = Nasi Ayam Goreng Bawang Putih; madura = Nasi Ayam Bumbu Madura; ayam bakar/bakar kalasan = Nasi Ayam Bakar Kalasan; chicken katsu/ayam katsu = Nasi Chicken Katsu.
+Bagian ayam: dada, paha-bawah, paha-atas, sayap.
+Opsi nasi: jenisNasi putih atau daun-jeruk; nasiDicetak ya/tidak.
+Opsi lain: timun ya/tidak.
+Contoh 1:
+"ayam bawang putih 1 paha atas, nasi daun jeruk ga dicetak"
+Jawaban: {"customerName":"","notes":"","items":[{"menuName":"Nasi Ayam Goreng Bawang Putih","qty":1,"options":{"chickenPart":"pahaAtas","jenisNasi":"daun-jeruk","nasiDicetak":"tidak"}}]}
+Contoh 2:
+"ayam madura 2 paha atas yang 1 nasinya ga dicetak, nasi daun jeruk semua"
+Jawaban: {"customerName":"","notes":"","items":[{"menuName":"Nasi Ayam Bumbu Madura","qty":1,"options":{"chickenPart":"pahaAtas","jenisNasi":"daun-jeruk","nasiDicetak":"tidak"}},{"menuName":"Nasi Ayam Bumbu Madura","qty":1,"options":{"chickenPart":"pahaAtas","jenisNasi":"daun-jeruk","nasiDicetak":"tidak"}}]}
+Contoh 3:
+"1. ayam bawang putih 1 paha atas\\n2. ayam madura 1 dada nasi ga dicetak\\nnasi daun jeruk semua"
+Jawaban: {"customerName":"","notes":"","items":[{"menuName":"Nasi Ayam Goreng Bawang Putih","qty":1,"options":{"chickenPart":"pahaAtas","jenisNasi":"daun-jeruk","nasiDicetak":"tidak"}},{"menuName":"Nasi Ayam Bumbu Madura","qty":1,"options":{"chickenPart":"dada","jenisNasi":"daun-jeruk","nasiDicetak":"tidak"}}]}
+Aturan:
+- Ciptakan satu item terpisah jika jumlah atau pilihan bagian/nasi berbeda.
+- Jika nasi disebut "daun jeruk semua", terapkan jenisNasi daun-jeruk ke semua item.
+- "nasi dicetak" = nasiDicetak ya; "ga dicetak/gadicetak/tidak dicetak" = tidak.
+- Gunakan nama menu persis dari daftar dan jangan menambah menu.
+- Jika teks ambigu, buat draft terbanyak yang dapat dipastikan dan catat sisanya di notes.
+Balas HANYA JSON: {"customerName":"","notes":"","items":[{"menuName":"nama persis","qty":1,"options":{"chickenPart":"dada","jenisNasi":"putih","nasiDicetak":"tidak","timun":"ya"}}]}`;
 
   const parsed = await generateGeminiJson(prompt, fallback);
   const knownByName = new Map(menus.map((menu) => [menu.name.toLowerCase(), menu]));
   const items = [];
 
   if (parsed.source === 'rules' && !parsed.items?.length) {
-    const lowerText = cleanText.toLowerCase();
-    for (const menu of menus) {
-      if (!menu.available) continue;
-      const lowerName = menu.name.toLowerCase();
-      if (!lowerText.includes(lowerName)) continue;
-      const escapedName = lowerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const before = lowerText.match(new RegExp(`(\\d+)\\s*(?:x\\s*)?${escapedName}`));
-      const after = lowerText.match(new RegExp(`${escapedName}\\s*(?:sebanyak\\s*)?(\\d+)`));
-      const qty = Number(before?.[1] || after?.[1] || 1);
-      if (Number.isInteger(qty) && qty > 0 && qty <= 99) {
-        const chickenPartMatch = lowerText.match(/\b(dada|paha[- ]bawah|paha[- ]atas|sayap)\b/);
-        items.push({
-          menuId: menu.id,
-          name: menu.name,
-          price: menu.price,
-          qty,
-          subtotal: menu.price * qty,
-          options: chickenPartMatch && menu.category !== 'Minuman'
-            ? { chickenPart: chickenPartMatch[1].replace(' ', '-') }
-            : undefined,
-        });
+    let lastMenu = null;
+    const segments = cleanText.split(/\n+/).map((segment) => segment.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
+    for (const segment of segments) {
+      const segmentMenu = findMenuAlias(segment, menus);
+      if (!segmentMenu) {
+        const globalRiceOptions = normalizeRiceOptions({}, segment);
+        if (Object.keys(globalRiceOptions).length) {
+          for (const item of items) {
+            item.options = { ...(item.options || {}), ...globalRiceOptions };
+          }
+        }
       }
+
+      const quantityOnly = /(?:^|\s)(?:mau|ambil|beli|pesan)?\s*\d{1,2}(?:\s|$)/i.test(segment);
+      const menu = segmentMenu || (quantityOnly ? lastMenu : null);
+      if (!menu) continue;
+      lastMenu = menu;
+
+      const lower = segment.toLowerCase();
+      const quantityMatch = lower.match(/(?:^|[^\d])(\d{1,2})(?!\d)/);
+      const qty = quantityMatch ? Number(quantityMatch[1]) : 1;
+
+      if (!Number.isInteger(qty) || qty <= 0 || qty > 99) continue;
+      const options = normalizeRiceOptions({}, segment);
+      const chickenPart = normalizeChickenPart(lower);
+      if (chickenPart) options.chickenPart = chickenPart;
+
+      items.push({
+        menuId: menu.id,
+        name: menu.name,
+        price: menu.price,
+        qty,
+        subtotal: menu.price * qty,
+        options: Object.keys(options).length ? options : undefined,
+      });
     }
   }
 
   for (const item of Array.from(parsed.items || [])) {
-    const menu = knownByName.get(String(item?.menuName || '').trim().toLowerCase());
+    const menu = knownByName.get(String(item?.menuName || '').trim().toLowerCase())
+      || findMenuAlias(String(item?.menuName || ''), menus)
+      || findMenuAlias(String(item?.rawText || ''), menus);
     const qty = Number(item?.qty);
     if (!menu || !Number.isInteger(qty) || qty <= 0 || qty > 99 || !menu.available) continue;
+
+    const itemText = [item?.rawText, item?.menuName, item?.notes].filter(Boolean).join(' ');
+    const options = normalizeRiceOptions(item?.options || {}, itemText);
+    const directPart = normalizeChickenPart(item?.chickenPart || item?.options?.chickenPart || '');
+    if (directPart) options.chickenPart = directPart;
 
     items.push({
       menuId: menu.id,
@@ -158,7 +358,7 @@ Aturan: gunakan nama menu persis dari daftar, jangan menambah menu, qty harus bi
       price: menu.price,
       qty,
       subtotal: menu.price * qty,
-      options: item.chickenPart ? { chickenPart: item.chickenPart } : undefined,
+      options: Object.keys(options).length ? options : undefined,
     });
   }
 
@@ -169,7 +369,7 @@ Aturan: gunakan nama menu persis dari daftar, jangan menambah menu, qty harus bi
     });
   }
 
-  return {
+  const output = {
     customerName: String(parsed.customerName || '').trim(),
     notes: String(parsed.notes || cleanText).trim(),
     items,
@@ -177,6 +377,8 @@ Aturan: gunakan nama menu persis dari daftar, jangan menambah menu, qty harus bi
     totalAmount: items.reduce((total, item) => total + item.subtotal, 0),
     source: parsed.source,
   };
+  await saveAiHistory('whatsapp-paste-draft', cleanText, output, parsed.source, parsed.sourceDetail);
+  return output;
 }
 
 export async function getNoteReminders() {
@@ -210,5 +412,7 @@ Kemarin: ${JSON.stringify(yesterdayNotes)}
 Hari yang sama minggu lalu: ${JSON.stringify(lastWeekNotes)}
 Balas JSON: {"summary":"ringkasan singkat","reminders":["pengingat spesifik"]}`;
 
-  return generateGeminiJson(prompt, fallback);
+  const output = await generateGeminiJson(prompt, fallback);
+  await saveAiHistory('note-reminders', JSON.stringify({ yesterdayNotes, lastWeekNotes }), output, output.source, output.sourceDetail);
+  return output;
 }

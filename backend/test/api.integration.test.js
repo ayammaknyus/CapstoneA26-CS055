@@ -276,26 +276,24 @@ test('order status can be updated and invalid status is rejected', async () => {
   assert.equal(invalid.response.status, 400);
 });
 
-test('finance settings persist capital, operating cost, and menu costs', async () => {
+test('finance settings persist capital and monthly operating cost', async () => {
   const saved = await request('/reports/finance', {
     method: 'PUT',
     token: ownerToken,
     body: {
       initialCapital: 1000000,
       monthlyOperatingCost: 250000,
-      menuCosts: [{ menuId: chickenId, unitCost: 8000 }],
     },
   });
   assert.equal(saved.response.status, 200);
   assert.equal(saved.body.settings.initialCapital, 1000000);
   assert.equal(saved.body.settings.monthlyOperatingCost, 250000);
-  assert.equal(saved.body.menus.find((menu) => menu.id === chickenId).unitCost, 8000);
   assert.equal(saved.body.forecastStatus, 'insufficient-history');
 
   const loaded = await request('/reports/finance', { token: ownerToken });
   assert.equal(loaded.response.status, 200);
   assert.equal(loaded.body.settings.initialCapital, 1000000);
-  assert.equal(loaded.body.menus.find((menu) => menu.id === chickenId).unitCost, 8000);
+  assert.equal(loaded.body.settings.monthlyOperatingCost, 250000);
 });
 
 test('public automatic order draft works without Gemini key and does not store it', async () => {
@@ -309,6 +307,17 @@ test('public automatic order draft works without Gemini key and does not store i
   assert.equal(draft.body.items[0].qty, 2);
   assert.equal(draft.body.totalAmount, 30000);
   assert.equal(draft.body.source, 'rules');
+
+  const chatDraft = await request('/orders/ai-draft', {
+    method: 'POST',
+    body: { text: 'Pesan 2 Nasi Ayam Uji paha atas, nasi daun jeruk ga dicetak' },
+  });
+  assert.equal(chatDraft.response.status, 200);
+  assert.equal(chatDraft.body.items.length, 1);
+  assert.equal(chatDraft.body.items[0].qty, 2);
+  assert.equal(chatDraft.body.items[0].options.chickenPart, 'pahaAtas');
+  assert.equal(chatDraft.body.items[0].options.jenisNasi, 'daun-jeruk');
+  assert.equal(chatDraft.body.items[0].options.nasiDicetak, 'tidak');
 });
 
 test('reports return summary, analytics, and insights', async () => {
@@ -324,6 +333,11 @@ test('reports return summary, analytics, and insights', async () => {
   const insights = await request('/reports/ai/insights', { token: ownerToken });
   assert.equal(insights.response.status, 200);
   assert.ok(Array.isArray(insights.body.recommendations));
+
+  const forecast = await request('/reports/forecast', { token: ownerToken });
+  assert.equal(forecast.response.status, 200);
+  assert.ok(Array.isArray(forecast.body.forecast));
+  assert.ok(forecast.body.models?.ridge_regression);
 });
 
 test('menu CSV import synchronizes matching IDs, preserves outside menus and existing stock', async () => {

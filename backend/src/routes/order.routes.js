@@ -21,6 +21,10 @@ router.post('/ai-draft', asyncHandler(async (req, res) => {
   res.json(await draftAutomaticOrder(req.body.text));
 }));
 
+router.post('/whatsapp-draft', asyncHandler(async (req, res) => {
+  res.json(await draftAutomaticOrder(req.body.text));
+}));
+
 // Pembeli dapat mengirim pesanan tanpa login.
 router.post('/', asyncHandler(async (req, res) => {
   res.status(201).json(await createOrder(req.body));
