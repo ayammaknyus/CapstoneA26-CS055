@@ -6,11 +6,12 @@ import { validateReportDateRange } from '../utils/validation.js';
 import { AlertBanner, Button } from '../components/atoms/index.js';
 import { MetricCard, PageHeader } from '../components/molecules/index.js';
 import {
+  FinanceSettingsPanel,
   ReportFilterBar,
   TransactionHistoryTable,
 } from '../components/organisms/index.js';
 
-export default function ReportsPage({ initialOrders = [] } = {}) {
+export default function ReportsPage({ initialOrders = [], initialFinanceData = null } = {}) {
   const [orders, setOrders] = useState(initialOrders);
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [startDate, setStartDate] = useState('');
@@ -78,6 +79,8 @@ export default function ReportsPage({ initialOrders = [] } = {}) {
         <MetricCard label="Jumlah Transaksi" value={`${filtered.length} transaksi`} />
         <MetricCard label="Rata-rata per Transaksi" value={formatRupiah(avgOrder)} />
       </div>
+
+      <FinanceSettingsPanel initialData={initialFinanceData} />
 
       <TransactionHistoryTable orders={filtered} />
     </div>

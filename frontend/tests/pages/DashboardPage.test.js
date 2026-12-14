@@ -118,7 +118,7 @@ test('DashboardAnalytics merender KPI, tren 7 hari, kontributor pendapatan, insi
     'Jam Pesanan Teramai',
     'Pendapatan Menurut Hari',
     'Menu Penyumbang Pendapatan',
-    'Insight dan Rekomendasi',
+    'AI Insight Penjualan',
     'Definisi KPI',
     'Jam WIB',
   ]) {

@@ -1,6 +1,7 @@
 export const STORAGE_KEYS = {
   MENUS: 'pesanku_menus_v1',
   ORDERS: 'pesanku_orders_v1',
+  FINANCE: 'pesanku_finance_v1',
   SESSION: 'pesanku_session_v1',
   JWT_TOKEN: 'pesanku_jwt_token_v1',
 };

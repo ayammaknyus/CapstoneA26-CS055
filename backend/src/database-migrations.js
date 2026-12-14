@@ -19,6 +19,27 @@ async function hasIndex(connection, dbName, tableName, indexName) {
 }
 
 export async function ensureDatabaseMigrations(connection, dbName) {
+  await connection.query(
+    `CREATE TABLE IF NOT EXISTS finance_settings (
+      id TINYINT UNSIGNED NOT NULL,
+      initial_capital BIGINT UNSIGNED NOT NULL DEFAULT 0,
+      monthly_operating_cost BIGINT UNSIGNED NOT NULL DEFAULT 0,
+      updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      PRIMARY KEY (id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+  );
+  await connection.query(
+    `CREATE TABLE IF NOT EXISTS menu_costs (
+      menu_id VARCHAR(36) NOT NULL,
+      unit_cost BIGINT UNSIGNED NOT NULL,
+      updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+      PRIMARY KEY (menu_id),
+      CONSTRAINT fk_menu_costs_menu FOREIGN KEY (menu_id)
+        REFERENCES menus (id) ON DELETE CASCADE ON UPDATE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+  );
+  await connection.query('INSERT IGNORE INTO finance_settings (id) VALUES (1)');
+
   if (!await hasColumn(connection, dbName, 'menus', 'stok_umum')) {
     await connection.query(
       'ALTER TABLE menus ADD COLUMN stok_umum INT UNSIGNED NOT NULL DEFAULT 0 AFTER available'

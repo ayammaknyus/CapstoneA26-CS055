@@ -13,6 +13,7 @@ import json
 import os
 import re
 from collections import Counter
+from pathlib import Path
 
 import pandas as pd
 
@@ -38,8 +39,8 @@ except ImportError:
 #              Default 2026-11-16 (Senin): melaporkan Minggu 15 Nov (3 janggal)
 #              + ringkasan minggu 9–15 Nov.
 # SELISIH_MIN: perubahan layak disebut kalau naik/turun minimal sekian pesanan.
-DATA_PATH = "Dataset A26-CS055.csv"
-LABEL_PATH = "none"
+DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "transaksi_flat.csv"
+LABEL_PATH = None
 HARI_INI = "2026-11-16"
 SELISIH_MIN = 2
 MODEL = "gemini-3.6-flash"      # pastikan sama dengan nama model di Google AI Studio
@@ -194,7 +195,15 @@ def baca_label() -> list:
 def baca_hitungan() -> tuple[dict, dict]:
     """Hitung catatan per tanggal (pesanan Dibatalkan tidak dihitung).
     Hasil: ({tanggal: Counter catatan}, {tanggal: total pesanan})."""
-    orders = pd.read_excel(DATA_PATH, sheet_name="orders")
+    orders = pd.read_csv(DATA_PATH)
+    required = {"id_pesanan", "tanggal_wib", "status", "notes"}
+    missing = required - set(orders.columns)
+    if missing:
+        raise ValueError(
+            "Data Catatan Otomatis membutuhkan kolom "
+            f"{', '.join(sorted(missing))}; {DATA_PATH.name} saat ini tidak memuat catatan pelanggan."
+        )
+    orders = orders.drop_duplicates("id_pesanan")
     orders = orders[orders["status"] != "Dibatalkan"].copy()
     # kolom baru "tgl" supaya tidak menimpa kolom "hari" (Senin, Selasa, ...) yang sudah ada
     orders["tgl"] = pd.to_datetime(orders["tanggal_wib"]).dt.strftime("%Y-%m-%d")

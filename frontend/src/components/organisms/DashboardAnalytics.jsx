@@ -407,7 +407,7 @@ export default function DashboardAnalytics({
       </div>
 
       <Card as="section" padding="md">
-        <h3 className="mb-3 text-sm font-bold text-[#1F1915]">Insight dan Rekomendasi</h3>
+        <h3 className="mb-3 text-sm font-bold text-[#1F1915]">AI Insight Penjualan</h3>
         <ul className="space-y-2">
           {insights.map((insight) => (
             <li key={insight} className="text-sm leading-relaxed text-[#352C26]">{insight}</li>
