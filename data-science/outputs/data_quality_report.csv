@@ -1,0 +1,13 @@
+check_name,value,status,notes
+transaction_rows,784,INFO,"Baris detail item, bukan jumlah order."
+unique_orders,608,INFO,Pesanan unik berdasarkan id_pesanan.
+exact_duplicate_rows,3,REVIEW,Tinjau konteks sebelum menghapus.
+missing_bagian_ayam_total,86,INFO,Total nilai kosong sebelum interpretasi aturan bisnis.
+missing_bagian_ayam_not_applicable,86,PASS,Missing pada menu non-ayam; tidak berlaku berdasarkan deskripsi master menu.
+missing_bagian_ayam_on_chicken_menu,0,PASS,Missing pada menu ayam; perlu ditinjau.
+missing_other_columns,0,PASS,Missing value pada kolom selain bagian_ayam.
+subtotal_mismatch_rows,0,PASS,Subtotal dibandingkan harga dikali qty.
+order_total_mismatch,0,PASS,Jumlah subtotal item dibandingkan total pesanan.
+unknown_menu_rows,0,PASS,Menu ID transaksi harus tersedia di master menu.
+invalid_timestamps,0,PASS,Timestamp transaksi harus dapat diparse.
+invalid_dates,0,PASS,Tanggal transaksi harus dapat diparse.

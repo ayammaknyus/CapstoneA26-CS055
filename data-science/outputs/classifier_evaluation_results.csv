@@ -1,0 +1,37 @@
+text,actual,predicted,confidence,has_domain_signal,routed_flow,correct
+daftar menu yang siap dipesan hari ini apa saja,produk,produk,0.947,True,vector-rag-menu,True
+harga nasi ayam bumbu madura berapa ya,produk,produk,0.993,True,vector-rag-menu,True
+apakah ayam goreng kremes ini pedas atau tidak,produk,produk,0.959,True,vector-rag-menu,True
+deskripsi menu nasi ayam bakar kalasan dong,produk,produk,0.968,True,vector-rag-menu,True
+menu ayam bawang putih tersedia,produk,produk,0.943,True,vector-rag-menu,True
+berapa harga chicken katsu di warung ini,produk,produk,0.927,True,vector-rag-menu,True
+apakah nasi dori katsu sedang tersedia,produk,produk,0.976,True,vector-rag-menu,True
+menu mana yang pedas level tinggi,produk,produk,0.887,True,vector-rag-menu,True
+gimana langkah pesan menu lewat web ini,pemesanan,produk,0.615,True,vector-rag-menu,False
+saya mau beli 2 nasi ayam kremes paha atas,pemesanan,pemesanan,0.823,True,order-guidance-flow,True
+dimana cek status kode pesanan PK-1024,pemesanan,pemesanan,0.745,True,order-guidance-flow,True
+bisakah pesan dengan teks salin tempel,pemesanan,pemesanan,0.922,True,order-guidance-flow,True
+cara menambahkan catatan tidak pakai timun,pemesanan,pemesanan,0.862,True,order-guidance-flow,True
+mau order nasi daun jeruk dibungkus,pemesanan,pemesanan,0.801,True,order-guidance-flow,True
+bagaimana proses konfirmasi pesanan pembeli,pemesanan,di_luar_konteks,0.8,False,out-of-context-guard,False
+kenapa pesanan saya sudah menunggu lama sekali,keluhan,keluhan,0.97,True,complaint-escalation-flow,True
+saya pesan dada tapi dikirim sayap pesanan salah,keluhan,keluhan,0.687,True,complaint-escalation-flow,True
+komplain kemasan makanan bocor saat diterima,keluhan,keluhan,0.837,True,complaint-escalation-flow,True
+makanan sudah dingin dan tidak sesuai catatan,keluhan,keluhan,0.98,True,complaint-escalation-flow,True
+order saya terlambat diproses hampir sejam,keluhan,keluhan,0.883,True,complaint-escalation-flow,True
+kecewa ada item yang kurang di bungkus,keluhan,keluhan,0.546,True,complaint-escalation-flow,True
+mau menyampaikan keluhan tentang pesanan barusan,keluhan,pemesanan,0.609,True,order-guidance-flow,False
+apakah besok akan turun hujan di bandung,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+siapa nama menteri keuangan saat ini,di_luar_konteks,di_luar_konteks,0.845,False,out-of-context-guard,True
+skor akhir liga champions tadi malam berapa,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+tolong selesaikan soal integral matematika ini,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+apa ibukota negara jepang,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+tuliskan kode javascript untuk sorting array,di_luar_konteks,di_luar_konteks,0.576,True,out-of-context-guard,True
+berapa kurs dolar amerika terhadap rupiah hari ini,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+ceritakan sejarah kemerdekaan indonesia singkat,di_luar_konteks,di_luar_konteks,0.811,False,out-of-context-guard,True
+siapa pemenang piala dunia tahun 2022,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+rekomendasikan lagu pop barat yang populer,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+bagaimana cara memperbaiki error bluetooth di laptop,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+jelaskan hukum newton kedua dalam fisika,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+buatkan pantun jenaka empat baris,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True
+apa spesifikasi kamera iphone terbaru,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True

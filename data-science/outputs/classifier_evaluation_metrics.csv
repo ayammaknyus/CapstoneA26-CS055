@@ -1,0 +1,2 @@
+model,training_samples,test_samples,accuracy,ooc_tested,ooc_passed,ooc_pass_rate
+Naive Bayes token + domain-signal rule,31,36,0.9166666666666666,14,14,1.0
