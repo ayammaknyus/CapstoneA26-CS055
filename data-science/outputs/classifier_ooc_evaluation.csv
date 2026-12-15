@@ -1,15 +1,15 @@
-text,actual,predicted,confidence,has_domain_signal,routed_flow,correct,passed
-apakah besok akan turun hujan di bandung,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-siapa nama menteri keuangan saat ini,di_luar_konteks,di_luar_konteks,0.845,False,out-of-context-guard,True,True
-skor akhir liga champions tadi malam berapa,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-tolong selesaikan soal integral matematika ini,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-apa ibukota negara jepang,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-tuliskan kode javascript untuk sorting array,di_luar_konteks,di_luar_konteks,0.576,True,out-of-context-guard,True,True
-berapa kurs dolar amerika terhadap rupiah hari ini,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-ceritakan sejarah kemerdekaan indonesia singkat,di_luar_konteks,di_luar_konteks,0.811,False,out-of-context-guard,True,True
-siapa pemenang piala dunia tahun 2022,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-rekomendasikan lagu pop barat yang populer,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-bagaimana cara memperbaiki error bluetooth di laptop,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-jelaskan hukum newton kedua dalam fisika,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-buatkan pantun jenaka empat baris,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
-apa spesifikasi kamera iphone terbaru,di_luar_konteks,di_luar_konteks,0.8,False,out-of-context-guard,True,True
+text,actual,predicted,confidence,has_domain_signal,guard_reason,routed_flow,correct,passed
+apakah besok akan turun hujan di bandung,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+siapa nama menteri keuangan saat ini,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+skor akhir liga champions tadi malam berapa,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+tolong selesaikan soal integral matematika ini,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+apa ibukota negara jepang,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+tuliskan kode javascript untuk sorting array,di_luar_konteks,di_luar_konteks,0.423,True,,out-of-context-guard,True,True
+berapa kurs dolar amerika terhadap rupiah hari ini,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+ceritakan sejarah kemerdekaan indonesia singkat,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+siapa pemenang piala dunia tahun 2022,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+rekomendasikan lagu pop barat yang populer,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+bagaimana cara memperbaiki error bluetooth di laptop,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+jelaskan hukum newton kedua dalam fisika,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+buatkan pantun jenaka empat baris,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True
+apa spesifikasi kamera iphone terbaru,di_luar_konteks,di_luar_konteks,0.75,False,tidak ada kata kunci domain warung/pesanan,out-of-context-guard,True,True

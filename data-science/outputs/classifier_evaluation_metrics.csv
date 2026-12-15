@@ -1,2 +1,2 @@
-model,training_samples,test_samples,accuracy,ooc_tested,ooc_passed,ooc_pass_rate
-Naive Bayes token + domain-signal rule,31,36,0.9166666666666666,14,14,1.0
+model,training_samples,test_samples,accuracy,macro_precision,macro_recall,macro_f1,ooc_tested,ooc_passed,ooc_pass_rate
+TF-IDF word+char + LogisticRegression + domain guard,40,36,0.9722222222222222,0.9833333333333334,0.9642857142857143,0.9721485411140585,14,14,1.0

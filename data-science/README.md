@@ -2,14 +2,16 @@
 
 ## 1. Overview
 
-Folder `data-science/` berisi dataset, notebook analisis, implementasi model, dan artefak Data Science untuk aplikasi PesanKu pada Warung Nasi Ayam Mak Nyus.
+Folder `data-science/` berisi dataset, notebook analisis, implementasi model, dashboard analitik Streamlit, dan artefak Data Science untuk aplikasi PesanKu pada Warung Nasi Ayam Mak Nyus.
 
-Hasil Data Science diintegrasikan ke aplikasi utama melalui:
-- **Frontend React + Vite** sebagai antarmuka pengguna dan dashboard analitik.
-- **Backend Node.js + Express + MySQL** untuk API, autentikasi, pengelolaan transaksi, dan penyajian laporan.
-- **AI Service Flask** untuk serving fitur AI seperti klasifikasi intent, Vector RAG, prakiraan penjualan, dan GenAI Insight.
+Komponen Data Science mendukung aplikasi PesanKu melalui:
+- Analisis dan validasi data transaksi.
+- Dashboard analitik penjualan dan preferensi pelanggan.
+- Model prakiraan penjualan.
+- Artefak evaluasi classifier intent.
+- Integrasi dashboard Streamlit dengan backend PesanKu melalui REST API.
 
-Dashboard analitik utama merupakan bagian dari aplikasi React. Dokumentasi ini tidak menggunakan Streamlit sebagai cara menjalankan dashboard aplikasi.
+Aplikasi utama PesanKu juga memiliki frontend React + Vite. Dashboard Streamlit pada folder `data-science/dashboard/` merupakan aplikasi dashboard Data Science terpisah, bukan pengganti frontend React.
 
 ## 2. Dataset
 
@@ -17,23 +19,30 @@ Dataset berada di folder `data/`:
 
 | File | Keterangan |
 |---|---|
-| `transaksi_flat.csv` | Data transaksi historis dalam format flat untuk analisis dan sinkronisasi data historis. |
+| `transaksi_flat.csv` | Data transaksi historis dalam format flat untuk analisis. |
 | `Dataset A26-CS055.csv` | Master data menu. |
 
-Dokumentasi sumber data dan izin penggunaan tersedia pada [`docs/AI_DATA_AND_EVALUATION.md`](../docs/AI_DATA_AND_EVALUATION.md) di root repository.
-
-Ringkasan dataset transaksi yang digunakan dalam notebook:
+Ringkasan dataset transaksi yang digunakan pada notebook:
 - 784 baris transaksi.
 - 19 kolom.
 - 608 kode pesanan unik.
-- Periode data 2 November 2026 sampai 1 Desember 2026.
+- Periode data: 2 November 2026 sampai 1 Desember 2026.
 
-Angka tersebut menggambarkan snapshot dataset yang dianalisis, bukan jumlah transaksi live yang terus berubah.
+Angka tersebut merupakan ringkasan dataset snapshot yang dianalisis, bukan jumlah transaksi live yang terus berubah.
+
+Dokumentasi sumber data, izin penggunaan, preprocessing, dan evaluasi AI terdapat pada [`../docs/AI_DATA_AND_EVALUATION.md`](../docs/AI_DATA_AND_EVALUATION.md).
 
 ## 3. Struktur Folder
 
 ```text
 data-science/
+├── dashboard/
+│   ├── app.py
+│   ├── api_client.py
+│   ├── requirements.txt
+│   ├── test_api.py
+│   ├── test_api_client.py
+│   └── test_api_client_unit.py
 ├── data/
 │   ├── Dataset A26-CS055.csv
 │   └── transaksi_flat.csv
@@ -67,21 +76,21 @@ data-science/
     └── sales_forecast.json
 ```
 
-Folder `ai-service/` pada root repository berisi Flask API yang menggunakan modul dan model dari `data-science/models/` serta komponen AI service lainnya.
+Folder `ai-service/` di root repository berisi Flask API untuk serving model AI. Folder `backend/` berisi backend Express dan integrasi database/API.
 
 ## 4. Data Understanding
 
 Notebook: [`notebooks/01_data_understanding.ipynb`](notebooks/01_data_understanding.ipynb)
 
-Tahapan Data Understanding dan EDA meliputi:
+Tahapan Data Understanding dan Exploratory Data Analysis (EDA) meliputi:
 - Memahami struktur, tipe, dan karakteristik data transaksi.
 - Menghasilkan ringkasan KPI penjualan.
 - Menganalisis status pesanan.
 - Menganalisis tren penjualan harian dan per jam.
 - Menganalisis performa menu dan preferensi pelanggan.
-- Menghasilkan file CSV untuk kebutuhan analitik aplikasi.
+- Menghasilkan file CSV untuk kebutuhan dashboard analitik.
 
-Output dashboard yang dihasilkan disimpan di folder `outputs/`.
+Output analisis disimpan di folder `outputs/`.
 
 ## 5. Data Validation
 
@@ -111,41 +120,44 @@ Implementasi model: [`models/sales_forecast.py`](models/sales_forecast.py)
 Notebook evaluasi: [`notebooks/03_forecast_evaluation.ipynb`](notebooks/03_forecast_evaluation.ipynb)
 
 Model memperkirakan pendapatan harian untuk 7 hari ke depan. Evaluasi membandingkan:
-- **Naive Lag-7** sebagai baseline musiman, yaitu menggunakan pendapatan tujuh hari sebelumnya.
+- **Naive Lag-7** sebagai baseline musiman, menggunakan pendapatan tujuh hari sebelumnya.
 - **Ridge Regression** dengan fitur lag 1 hari, lag 7 hari, rolling mean 7 hari, dan representasi siklus hari dalam seminggu.
 
 Evaluasi menggunakan pemisahan kronologis dengan 7 hari terakhir sebagai data uji. Metrik yang digunakan adalah MAE, RMSE, dan MAPE.
 
-### Hasil evaluasi pada dataset snapshot
+### Hasil evaluasi notebook
 
 | Model | MAE | RMSE | MAPE |
 |---|---:|---:|---:|
 | Naive Lag-7 | Rp110.143 | Rp138.151 | 25,41% |
 | Ridge Regression | Rp67.652 | Rp80.601 | 15,26% |
 
-Pada periode pengujian tersebut, Ridge Regression menghasilkan error lebih rendah daripada baseline Naive Lag-7. Hasil evaluasi ini terbatas pada data uji yang digunakan dan bukan jaminan akurasi untuk periode mendatang.
+Pada periode pengujian tersebut, Ridge Regression menghasilkan error lebih rendah daripada baseline Naive Lag-7. Hasil ini terbatas pada data uji yang digunakan dan bukan jaminan akurasi untuk periode mendatang.
 
-Artefak model:
-- `outputs/sales_forecast.json`
-- `outputs/sales_forecast.csv`
+Artefak evaluasi:
 - `outputs/forecast_evaluation_metrics.csv`
 - `outputs/forecast_test_results.csv`
 
-AI Service menyediakan endpoint `POST /api/ai/forecast` untuk menjalankan prakiraan melalui Flask. Backend Express meneruskan fitur tersebut ke AI Service dan menyajikan hasilnya kepada frontend.
+Artefak prakiraan:
+- `outputs/sales_forecast.json`
+- `outputs/sales_forecast.csv`
 
-## 7. Intent Classifier
+Model forecast juga tersedia melalui AI Service Flask dan dipanggil oleh backend PesanKu.
 
-Implementasi classifier berada di [`ai-service/intent_classifier.py`](../ai-service/intent_classifier.py). Notebook evaluasi: [`notebooks/04_classifier_evaluation.ipynb`](notebooks/04_classifier_evaluation.ipynb).
+## 7. Intent Classifier Evaluation
 
-Classifier mengelompokkan pesan ke dalam empat intent:
+Notebook evaluasi: [`notebooks/04_classifier_evaluation.ipynb`](notebooks/04_classifier_evaluation.ipynb)  
+Implementasi classifier serving: [`../ai-service/intent_classifier.py`](../ai-service/intent_classifier.py)
+
+Classifier pada AI Service mengelompokkan pesan ke dalam empat intent:
 - `produk`
 - `pemesanan`
 - `keluhan`
 - `di_luar_konteks`
 
-Model menggunakan TF-IDF fitur kata dan karakter yang digabungkan dengan Logistic Regression. Sistem juga menerapkan pemeriksaan sinyal domain dan confidence threshold untuk membantu mengarahkan pertanyaan di luar konteks ke guard.
+Implementasi AI Service menggunakan TF-IDF fitur kata dan karakter yang digabungkan dengan Logistic Regression, disertai pemeriksaan sinyal domain dan routing ke alur yang sesuai.
 
-### Hasil evaluasi
+### Hasil evaluasi notebook Data Science
 
 | Metrik | Hasil |
 |---|---:|
@@ -153,69 +165,89 @@ Model menggunakan TF-IDF fitur kata dan karakter yang digabungkan dengan Logisti
 | Macro Precision | 91,4% |
 | Macro Recall | 89,3% |
 | Macro F1-score | 90,0% |
-| Pertanyaan di luar konteks terdeteksi | 14 dari 14 |
+| Contoh di luar konteks yang lolos | 14 dari 14 |
 
-Evaluasi menggunakan 36 contoh kalimat yang disiapkan pada notebook, termasuk 14 pertanyaan di luar konteks. Hasil tersebut merupakan performa pada data evaluasi tersebut dan tidak menjamin hasil yang sama untuk seluruh variasi percakapan pengguna.
+Hasil tersebut berasal dari kumpulan contoh evaluasi pada notebook Data Science. Evaluasi internal AI Service juga tersedia secara terpisah melalui `ai-service/evaluate_genai.py` dan artefak `outputs/intent_evaluation.json`; angka dari kedua evaluasi tidak boleh dianggap sebagai satu pengujian yang sama karena cakupan evaluasinya berbeda.
 
-Artefak evaluasi:
+Artefak notebook:
 - `outputs/classifier_evaluation_metrics.csv`
 - `outputs/classifier_evaluation_results.csv`
 - `outputs/classifier_ooc_evaluation.csv`
-- `outputs/intent_evaluation.json`
 
-AI Service menyediakan endpoint `POST /api/ai/intent` dan `GET /api/ai/intent/evaluate`.
+## 8. Dashboard Analytics
 
-## 8. Dashboard Analytics Integration
+Dashboard Data Science menggunakan **Streamlit** dan berada di `dashboard/`. Dashboard ini berjalan sebagai aplikasi terpisah dari frontend React PesanKu.
 
-Dashboard analitik utama ditampilkan pada frontend React. Frontend mengambil data melalui backend Express, bukan menjalankan dashboard Data Science secara terpisah.
+### Sumber data dashboard
 
-Backend menyediakan endpoint antara lain:
-- `GET /api/reports/data-science` untuk analitik transaksi historis dan live.
-- `GET /api/reports/analytics` untuk analitik transaksi live.
-- `GET /api/reports/forecast` untuk membaca hasil prakiraan terakhir.
-- `POST /api/reports/forecast/run` untuk menjalankan prakiraan melalui backend.
-- `GET /api/reports/ai/insights` untuk insight penjualan.
+Dashboard memuat file CSV hasil analisis snapshot dari folder `outputs/`:
+- `dashboard_kpi.csv`
+- `dashboard_status.csv`
+- `dashboard_performa_menu.csv`
+- `dashboard_tren_harian.csv`
+- `dashboard_tren_jam.csv`
+- `dashboard_preferensi_ayam.csv`
+- `dashboard_preferensi_nasi.csv`
+- `dashboard_preferensi_sambal.csv`
 
-AI Service Flask menyediakan layanan model dan AI yang dipanggil oleh backend. Detail endpoint dan konfigurasi terdapat pada README utama serta dokumentasi API.
+Dashboard juga menggunakan backend PesanKu melalui `api_client.py` untuk autentikasi admin dan mengambil data API, termasuk profil admin, ringkasan dashboard, menu, pesanan, dan AI insights.
 
-### Dashboard output CSV
+### Komponen analitik
 
-File CSV berikut merupakan artefak analisis snapshot yang digunakan untuk kebutuhan pengolahan dan pelaporan:
+**Key Performance Indicators**
+- Total Pesanan.
+- Total Penjualan Dibayar.
+- Total Item Terjual.
+- Average Order Value.
+- Pesanan Dibatalkan.
 
-| File | Keterangan |
-|---|---|
-| `dashboard_kpi.csv` | Indikator utama bisnis. |
-| `dashboard_status.csv` | Ringkasan status pesanan. |
-| `dashboard_performa_menu.csv` | Performa setiap menu. |
-| `dashboard_tren_harian.csv` | Tren penjualan harian. |
-| `dashboard_tren_jam.csv` | Tren pesanan berdasarkan jam. |
-| `dashboard_preferensi_ayam.csv` | Preferensi bagian ayam. |
-| `dashboard_preferensi_nasi.csv` | Preferensi jenis nasi. |
-| `dashboard_preferensi_sambal.csv` | Preferensi sambal. |
+**Status Pesanan**
+- Menunggu.
+- Diproses.
+- Selesai.
+- Dibatalkan.
 
-Data historis dari CSV disinkronkan oleh backend ke database sesuai mekanisme impor yang dijelaskan pada README utama. Analitik aplikasi kemudian membaca data melalui backend sehingga transaksi operasional terbaru dapat ikut ditampilkan.
+**Tren Penjualan**
+- Total penjualan per tanggal.
+- Jumlah pesanan per tanggal.
+- Total item per tanggal.
+- Jumlah pesanan dan penjualan berdasarkan jam.
 
-## 9. GenAI and RAG
+**Performa Menu dan Preferensi**
+- Total item terjual dan total penjualan per menu.
+- Preferensi bagian ayam.
+- Preferensi jenis nasi.
+- Preferensi sambal.
 
-AI Service juga menyediakan kemampuan:
-- Vector RAG untuk menjawab pertanyaan pelanggan terkait menu dan pemesanan.
-- Layanan chatbot pemilik untuk pertanyaan operasional.
-- GenAI Insight untuk menyusun ringkasan dan rekomendasi berdasarkan metrik penjualan.
-- Preprocessing dan guard untuk membatasi jawaban sesuai konteks aplikasi.
+## 9. Integrasi dengan Aplikasi PesanKu
 
-Artefak evaluasi GenAI tersedia pada:
-- `outputs/genai_evaluation.json`
-- `outputs/intent_evaluation.json`
+Arsitektur komponen yang terkait dengan Data Science:
 
-Rincian sumber data, izin penggunaan, evaluasi GenAI, dan pengujian pertanyaan di luar konteks dijelaskan dalam [`docs/AI_DATA_AND_EVALUATION.md`](../docs/AI_DATA_AND_EVALUATION.md).
+- **Streamlit Dashboard** (`data-science/dashboard/`): dashboard analitik terpisah yang membaca CSV snapshot dan memanggil backend API.
+- **Frontend React + Vite** (`frontend/`): antarmuka utama aplikasi PesanKu, termasuk dashboard admin.
+- **Backend Express + MySQL** (`backend/`): menyediakan API, autentikasi, transaksi, dan laporan.
+- **AI Service Flask** (`ai-service/`): menyediakan serving model AI, termasuk intent classifier, Vector RAG, forecast, dan GenAI Insight.
 
-## 10. Menjalankan Komponen Data Science
+Backend mengimpor data historis dari `data-science/data/transaksi_flat.csv` secara idempoten saat startup, sesuai mekanisme yang dijelaskan pada README utama. Data historis dan transaksi operasional dapat digunakan bersama oleh fitur analitik aplikasi.
 
-### 10.1 Menyiapkan Python environment
+## 10. Technology Stack
 
-Dari root repository, buat dan aktifkan virtual environment jika belum tersedia.
+- Python
+- Pandas
+- NumPy
+- Scikit-learn
+- Matplotlib
+- Seaborn
+- Plotly
+- Requests
+- Jupyter Notebook
+- Streamlit
+- Flask (AI Service)
+- CSV dan JSON
 
-Windows PowerShell:
+## 11. Menjalankan Notebook
+
+Dari root repository, aktifkan virtual environment yang digunakan untuk Data Science. Contoh pada Windows PowerShell:
 
 ```powershell
 python -m venv .venv
@@ -224,17 +256,40 @@ python -m pip install --upgrade pip
 python -m pip install pandas numpy scikit-learn matplotlib seaborn jupyter ipykernel
 ```
 
-Pilih kernel `.venv` pada VS Code untuk menjalankan notebook. Pastikan dataset tersedia pada `data-science/data/`.
+Pilih kernel `.venv` pada VS Code. Pastikan kedua dataset tersedia di `data-science/data/`, kemudian jalankan notebook sesuai urutan:
 
-Jalankan notebook sesuai urutan:
 1. `01_data_understanding.ipynb`
 2. `02_data_validation.ipynb`
 3. `03_forecast_evaluation.ipynb`
 4. `04_classifier_evaluation.ipynb`
 
-### 10.2 Menjalankan AI Service
+## 12. Menjalankan Dashboard Streamlit
 
-AI Service dijalankan sebagai Flask API terpisah dari backend Express. Dari root repository:
+Pastikan MySQL dan backend PesanKu sudah berjalan. Dari root repository:
+
+```bash
+cd data-science/dashboard
+python -m pip install -r requirements.txt
+streamlit run app.py
+```
+
+Buka URL lokal yang ditampilkan Streamlit, biasanya `http://localhost:8501`. Dashboard meminta login admin PesanKu dan secara default mengakses backend melalui:
+
+```text
+http://localhost:3000/api
+```
+
+Untuk menggunakan alamat backend lain, atur environment variable `PESANKU_API_BASE_URL`, misalnya:
+
+```powershell
+$env:PESANKU_API_BASE_URL="http://localhost:3000/api"
+```
+
+Dashboard Streamlit menggunakan endpoint backend untuk login admin, validasi sesi, ringkasan dashboard, menu, pesanan, dan AI insights. Pastikan backend aktif dan akun admin sudah tersedia.
+
+## 13. Menjalankan AI Service Flask
+
+AI Service Flask dijalankan terpisah dari dashboard Streamlit dan backend Express. Dari root repository:
 
 ```bash
 cd ai-service
@@ -242,25 +297,16 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-Secara default, layanan berjalan pada `http://127.0.0.1:5001`. Dokumentasi API tersedia pada `/docs` dan spesifikasi OpenAPI pada `/openapi.json`.
+Secara default, AI Service berjalan di `http://127.0.0.1:5001`. Backend Express perlu diarahkan ke layanan ini melalui konfigurasi `AI_SERVICE_URL` di `backend/.env`, sesuai petunjuk pada README utama.
 
-Backend Express perlu dikonfigurasi dengan `AI_SERVICE_URL=http://127.0.0.1:5001` pada `backend/.env`. Pastikan konfigurasi environment lain, termasuk kredensial layanan AI jika digunakan, mengikuti `backend/.env.example` dan README utama.
+Dokumentasi endpoint tersedia melalui `/docs` dan spesifikasi OpenAPI melalui `/openapi.json`.
 
-### 10.3 Menjalankan model prakiraan secara langsung
+## 14. Important Notes
 
-Dari root repository:
-
-```bash
-python data-science/models/sales_forecast.py
-```
-
-Script membaca dataset dari `data-science/data/` dan menyimpan hasil ke `data-science/outputs/` secara default. Pastikan dependensi `pandas`, `numpy`, dan `scikit-learn` telah terpasang.
-
-## 11. Catatan dan Batasan
-
-- Dataset transaksi yang dianalisis merupakan snapshot dengan rentang tanggal terbatas; hasil analisis dan evaluasi model perlu ditinjau kembali ketika data historis bertambah.
+- File CSV di folder `outputs/` merupakan hasil analisis snapshot. Dashboard Streamlit membaca artefak tersebut dan juga memanggil backend API untuk data yang disediakan backend.
+- Dashboard Streamlit dan frontend React adalah dua aplikasi berbeda; keduanya dapat menggunakan backend PesanKu yang sama.
 - Tiga baris duplikat identik pada hasil validasi ditandai untuk pemeriksaan manual, bukan dihapus otomatis.
 - Nilai `bagian_ayam` yang kosong pada menu non-ayam merupakan atribut yang tidak berlaku.
-- Hasil forecast adalah estimasi berbasis pola historis, bukan kepastian penjualan.
-- Metrik classifier dan GenAI berasal dari kumpulan data evaluasi yang disiapkan; performa pada percakapan produksi dapat berbeda.
-- Dashboard aplikasi utama menggunakan frontend React dan backend API. AI Service Flask menyediakan serving model AI.
+- Forecast adalah estimasi berbasis pola historis, bukan kepastian penjualan.
+- Metrik evaluasi classifier notebook dan evaluasi internal AI Service berasal dari proses evaluasi yang berbeda.
+- Jangan menyimpan kredensial database, JWT secret, API key, atau password di notebook maupun file yang di-commit ke repository.
