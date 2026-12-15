@@ -26,6 +26,7 @@ export default function OrderSummaryPanel({
   onNotesChange,
   aiText = '',
   aiLoading = false,
+  aiAutoCreate = false,
   onAiTextChange,
   onAiDraft,
   onUpdateQty,
@@ -202,7 +203,14 @@ export default function OrderSummaryPanel({
         }
       >
         <fieldset className="rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-3">
-          <legend className="px-1 text-xs font-bold text-[#1F1915]">Pesan dengan teks WhatsApp (salin-tempel manual)</legend>
+          <legend className="px-1 text-xs font-bold text-[#1F1915]">
+            {aiAutoCreate ? 'Pesan langsung dari teks' : 'Buat draft dari teks pesanan'}
+          </legend>
+          <p className="mb-2 text-xs leading-relaxed text-[#6B5E54]">
+            {aiAutoCreate
+              ? 'Pesanan akan langsung disimpan setelah dikenali. Isi nama pemesan dengan benar.'
+              : 'Tempel pesan pembeli. Periksa kembali menu, jumlah, dan catatan sebelum mengirim pesanan.'}
+          </p>
           <Textarea
             id={`${isSheet ? 'customer' : 'desktop'}-ai-order-text`}
             rows={2}
@@ -218,7 +226,9 @@ export default function OrderSummaryPanel({
             disabled={aiLoading || !String(aiText).trim()}
             onClick={() => onAiDraft?.()}
           >
-            {aiLoading ? 'Menyusun pesanan...' : 'Isi Pesanan Otomatis'}
+            {aiLoading
+              ? (aiAutoCreate ? 'Membaca & menyimpan...' : 'Menyusun draft...')
+              : (aiAutoCreate ? 'Proses & Simpan Pesanan' : 'Susun Draft Pesanan')}
           </Button>
         </fieldset>
 
@@ -235,6 +245,7 @@ export default function OrderSummaryPanel({
               error: nameError,
               onChange: (e) => onCustomerNameChange?.(e.target.value),
               placeholder: 'Contoh: Budi Santoso',
+              className: 'font-bold',
             }),
           })}
 

@@ -15,6 +15,13 @@ const customerChatLimit = rateLimit({
   legacyHeaders: false,
   message: { message: 'Batas pertanyaan tercapai. Coba lagi sebentar.' },
 });
+const customerAiOrderLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Batas pemesanan otomatis tercapai. Coba lagi sebentar.' },
+});
 
 // Endpoint ini publik agar pelanggan dapat memeriksa status pesanannya.
 router.get('/code/:code', asyncHandler(async (req, res) => {
@@ -28,6 +35,17 @@ router.get('/', requireAuth, asyncHandler(async (_req, res) => {
 
 router.post('/ai-draft', asyncHandler(async (req, res) => {
   res.json(await draftAutomaticOrder(req.body.text));
+}));
+
+router.post('/ai-create', customerAiOrderLimit, asyncHandler(async (req, res) => {
+  const draft = await draftAutomaticOrder(req.body?.text);
+  const created = await createOrder({
+    customerName: String(req.body?.customerName || draft.customerName || 'Pelanggan').trim(),
+    customerPhone: req.body?.customerPhone || '',
+    notes: String(req.body?.notes || draft.notes || '').trim(),
+    items: draft.items,
+  });
+  res.status(201).json({ ...created, aiSource: draft.source });
 }));
 
 router.post('/whatsapp-draft', asyncHandler(async (req, res) => {

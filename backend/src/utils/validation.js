@@ -81,8 +81,11 @@ export function validateMenuPayload(body = {}, { partial = false } = {}) {
   if (inventoryContextProvided) {
     const name = String(data.name ?? body.name ?? '').trim();
     const category = String(data.category ?? body.category ?? 'Makanan');
-    const chickenStock =
-      category === 'Paket' || (category === 'Makanan' && /(?:ayam|chicken)/i.test(name));
+    const chickenStock = category === 'Paket' || (
+      category === 'Makanan' &&
+      /(?:ayam|chicken)/i.test(name) &&
+      !/chicken\s+katsu/i.test(name)
+    );
     const generalStock = category === 'Makanan' && !chickenStock;
 
     for (const [apiField, dbColumn] of Object.entries(STOCK_FIELD_MAP)) {

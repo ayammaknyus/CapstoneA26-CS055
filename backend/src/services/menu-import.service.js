@@ -122,7 +122,12 @@ export function parseMenuCsv(csv) {
     }
 
     const price = parsePrice(row.price, rowNumber);
-    const isChicken = category === 'Paket' || (category === 'Makanan' && /(?:ayam|chicken)/i.test(name));
+    const isChicken = category === 'Paket' || (
+      category === 'Makanan' &&
+      /(?:ayam|chicken)/i.test(name) &&
+      !/chicken\s+katsu/i.test(name)
+    );
+    const isGeneralStock = category === 'Makanan' && !isChicken;
     const stocks = Object.fromEntries(CHICKEN_STOCK_COLUMNS.map((column) => [
       column,
       isChicken ? parseNonNegativeInteger(row[column], column, rowNumber) : 0,
@@ -136,7 +141,9 @@ export function parseMenuCsv(csv) {
       price,
       description: row.description,
       available: row.available === '1' && !isDori,
-      stok_umum: 0,
+      stok_umum: isGeneralStock && row.total_stok_potongan
+        ? parseNonNegativeInteger(row.total_stok_potongan, 'total_stok_potongan', rowNumber)
+        : 0,
       ...stocks,
     };
   });

@@ -20,6 +20,7 @@ export default function AssistantChatWidget({
   const [messages, setMessages] = useState([]);
   const listRef = useRef(null);
   const inputRef = useRef(null);
+  const launcherRef = useRef(null);
 
   useEffect(() => {
     if (open) {
@@ -32,6 +33,23 @@ export default function AssistantChatWidget({
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [open, messages, loading]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        launcherRef.current?.focus?.();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open]);
+
+  function closeChat() {
+    setOpen(false);
+    window.setTimeout(() => launcherRef.current?.focus?.(), 0);
+  }
 
   async function sendQuestion(rawText) {
     const clean = String(rawText || '').trim();
@@ -49,17 +67,6 @@ export default function AssistantChatWidget({
           id: `a-${Date.now()}`,
           role: 'assistant',
           text: result?.answer || 'Tidak ada jawaban.',
-          meta: [
-            result?.sources?.length ? `Sumber: ${result.sources.join(', ')}` : null,
-            result?.source || null,
-            result?.classification?.intent
-              ? `intent: ${result.classification.intent} (${result.classification.routedFlow})`
-              : null,
-            result?.lowStockThreshold ? `batas stok <= ${result.lowStockThreshold}` : null,
-            result?.retrieval?.vectorDb || null,
-          ]
-            .filter(Boolean)
-            .join(' · '),
         },
       ]);
     } catch (err) {
@@ -80,7 +87,8 @@ export default function AssistantChatWidget({
         <section
           id={panelId}
           role="dialog"
-          aria-label={title}
+            aria-label={title}
+            aria-busy={loading}
           className="w-[min(calc(100vw-2rem),380px)] rounded-2xl border border-[#E7DFD3] bg-white shadow-2xl overflow-hidden flex flex-col max-h-[min(75dvh,520px)]"
         >
           <header className="bg-[#1F1915] text-white px-4 py-3 flex items-start justify-between gap-3 shrink-0">
@@ -93,9 +101,9 @@ export default function AssistantChatWidget({
             </div>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={closeChat}
               aria-label={`Tutup ${title}`}
-              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#E7DFD3] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white shrink-0 cursor-pointer"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-[#E7DFD3] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white shrink-0 cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -103,6 +111,10 @@ export default function AssistantChatWidget({
 
           <div
             ref={listRef}
+            role="log"
+            aria-label="Percakapan dengan asisten"
+            aria-live="polite"
+            aria-relevant="additions text"
             className="flex-1 min-h-[200px] overflow-y-auto p-3.5 space-y-3 bg-[#FAF7F2]"
           >
             {messages.length === 0 ? (
@@ -117,7 +129,7 @@ export default function AssistantChatWidget({
                         key={item}
                         type="button"
                         onClick={() => sendQuestion(item)}
-                        className="min-h-[36px] text-left rounded-full border border-[#E7DFD3] bg-white px-3 py-1.5 text-xs text-[#1F1915] hover:border-[#C84B24] hover:text-[#A93B19] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C84B24] cursor-pointer transition-colors"
+                        className="min-h-[44px] text-left rounded-full border border-[#E7DFD3] bg-white px-3 py-1.5 text-xs text-[#1F1915] hover:border-[#C84B24] hover:text-[#A93B19] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C84B24] cursor-pointer transition-colors"
                       >
                         {item}
                       </button>
@@ -134,8 +146,8 @@ export default function AssistantChatWidget({
                   <div
                     className={
                       msg.role === 'user'
-                        ? 'max-w-[85%] rounded-2xl rounded-br-sm bg-[#C84B24] text-white px-3.5 py-2 text-xs sm:text-sm leading-relaxed'
-                        : 'max-w-[92%] rounded-2xl rounded-bl-sm bg-white border border-[#E7DFD3] text-[#1F1915] px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed'
+                        ? 'max-w-[85%] rounded-2xl rounded-br-sm bg-[#C84B24] text-white px-3.5 py-2.5 text-sm leading-relaxed'
+                        : 'max-w-[92%] rounded-2xl rounded-bl-sm bg-white border border-[#E7DFD3] text-[#1F1915] px-3.5 py-2.5 text-sm leading-relaxed'
                     }
                   >
                     <p className="whitespace-pre-line break-words">{msg.text}</p>
@@ -151,7 +163,7 @@ export default function AssistantChatWidget({
 
             {loading && (
               <div className="flex justify-start">
-                <div className="rounded-2xl rounded-bl-sm bg-white border border-[#E7DFD3] px-3.5 py-2 text-xs text-[#6B5E54]">
+                <div role="status" className="rounded-2xl rounded-bl-sm bg-white border border-[#E7DFD3] px-3.5 py-2 text-xs text-[#6B5E54]">
                   Sedang memproses...
                 </div>
               </div>
@@ -169,11 +181,14 @@ export default function AssistantChatWidget({
               ref={inputRef}
               type="text"
               aria-label={title}
+              aria-describedby={`${panelId}-input-help`}
+              maxLength={1000}
               placeholder={placeholder}
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
               className="min-w-0 flex-1 min-h-[44px] rounded-xl border border-[#E7DFD3] px-3 py-2 text-sm text-[#1F1915] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C84B24]"
             />
+            <span id={`${panelId}-input-help`} className="sr-only">Maksimal 1000 karakter.</span>
             <Button
               type="submit"
               variant="primary"
@@ -189,10 +204,11 @@ export default function AssistantChatWidget({
       )}
 
       <button
+        ref={launcherRef}
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => (open ? closeChat() : setOpen(true))}
         aria-expanded={open}
-        aria-controls={panelId}
+        aria-controls={open ? panelId : undefined}
         aria-label={open ? `Tutup ${buttonLabel}` : buttonLabel}
         className="min-h-[48px] inline-flex items-center gap-2 rounded-full bg-[#C84B24] hover:bg-[#A93B19] text-white px-4 py-3 text-sm font-bold shadow-lg hover:shadow-xl transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C84B24] cursor-pointer"
       >

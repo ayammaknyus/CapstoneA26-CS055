@@ -14,7 +14,7 @@ import {
   isGeneralStockMenu,
 } from '../utils/chicken.js';
 import { validateTrackCode } from '../utils/validation.js';
-import { EmptyState, FilterPillGroup, PageHeader } from '../components/molecules/index.js';
+import { EmptyState, FilterPillGroup, PageHeader, SearchInput } from '../components/molecules/index.js';
 import {
   AssistantChatWidget,
   MenuCard,
@@ -112,6 +112,9 @@ export default function CustomerOrderPage({ onOpenLogin }) {
   const [menus, setMenus] = useState([]);
   const [topMenuNames, setTopMenuNames] = useState([]);
   const [category, setCategory] = useState('Semua');
+  const [menuQuery, setMenuQuery] = useState('');
+  const [loadingMenus, setLoadingMenus] = useState(true);
+  const [menuLoadError, setMenuLoadError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [lastOrder, setLastOrder] = useState(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -124,6 +127,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
   const [trackCode, setTrackCode] = useState('');
   const [trackedOrder, setTrackedOrder] = useState(null);
   const [trackError, setTrackError] = useState('');
+  const [tracking, setTracking] = useState(false);
   const [showTracker, setShowTracker] = useState(false);
 
   const {
@@ -172,22 +176,32 @@ export default function CustomerOrderPage({ onOpenLogin }) {
 
   useEffect(() => {
     let active = true;
-    const summaryRequest = authApi.getSession()
-      ? reportApi.getDashboardSummary()
-      : Promise.resolve({ topMenus: [] });
-    Promise.all([menuApi.list(), summaryRequest])
-      .then(([menuList, summary]) => {
+    setLoadingMenus(true);
+    setMenuLoadError('');
+    menuApi.list()
+      .then((menuList) => {
         if (!active) return;
         setMenus(menuList);
-        setTopMenuNames((summary.topMenus || []).slice(0, 2).map((m) => m.name));
       })
       .catch((err) => {
-        if (active) setError(err.message || 'Gagal memuat daftar menu.');
+        if (active) setMenuLoadError(err.message || 'Daftar menu gagal dimuat.');
+      })
+      .finally(() => {
+        if (active) setLoadingMenus(false);
       });
+    if (authApi.getSession()) {
+      reportApi.getDashboardSummary()
+        .then((summary) => {
+          if (active) setTopMenuNames((summary.topMenus || []).slice(0, 2).map((menu) => menu.name));
+        })
+        .catch(() => {
+          if (active) setTopMenuNames([]);
+        });
+    }
     return () => {
       active = false;
     };
-  }, [setError]);
+  }, []);
 
   // Total porsi per menu (semua baris kustomisasi digabung) untuk ditampilkan di kartu menu.
   const menuQtyById = useMemo(() => {
@@ -241,18 +255,28 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     }
   }
 
-  async function refreshMenus() {
+  async function refreshMenus(showLoading = false) {
+    if (showLoading) setLoadingMenus(true);
+    setMenuLoadError('');
     try {
       setMenus(await menuApi.list());
-    } catch {
-      // Pesanan sudah tersimpan; gagal memuat ulang stok tidak membatalkan pesanan.
+    } catch (err) {
+      setMenuLoadError(err.message || 'Daftar menu gagal dimuat.');
+    } finally {
+      if (showLoading) setLoadingMenus(false);
     }
   }
 
   const visibleMenus = useMemo(() => {
-    if (category === 'Semua') return menus;
-    return menus.filter((m) => m.category === category);
-  }, [menus, category]);
+    const query = menuQuery.trim().toLocaleLowerCase('id-ID');
+    return menus.filter((menu) => {
+      const matchesCategory = category === 'Semua' || menu.category === category;
+      const matchesQuery = !query || `${menu.name} ${menu.description || ''}`
+        .toLocaleLowerCase('id-ID')
+        .includes(query);
+      return matchesCategory && matchesQuery;
+    });
+  }, [menus, category, menuQuery]);
 
   async function handleSubmitOrder(e) {
     e.preventDefault();
@@ -280,17 +304,18 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     setAiLoading(true);
     setError('');
     try {
-      const draft = await orderApi.aiDraft(aiText);
-      setCustomerName(draft.customerName || '');
-      setNotes(draft.notes || aiText);
-      const nextCart = {};
-      for (const item of draft.items || []) {
-        const key = buildCartKey(item.menuId, item.options || null);
-        nextCart[key] = Number(item.qty);
-      }
-      setCart(nextCart);
+      const created = await orderApi.aiCreate(aiText, {
+        customerName,
+        customerPhone,
+        notes,
+      });
+      setLastOrder(created);
+      setAiText('');
+      setSheetOpen(false);
+      await refreshMenus();
     } catch (err) {
-      setError(err.message || 'Pesanan otomatis gagal dibuat.');
+      if (err.errors) setFieldErrors(err.errors);
+      setError(err.message || 'Pesanan dari teks gagal disimpan.');
     } finally {
       setAiLoading(false);
     }
@@ -305,11 +330,14 @@ export default function CustomerOrderPage({ onOpenLogin }) {
       setTrackError(validation.message);
       return;
     }
+    setTracking(true);
     try {
       const order = await orderApi.getByCode(validation.normalizedCode);
       setTrackedOrder(order);
     } catch (err) {
       setTrackError(err.message);
+    } finally {
+      setTracking(false);
     }
   }
 
@@ -327,6 +355,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
             trackCode={trackCode}
             trackError={trackError}
             trackedOrder={trackedOrder}
+            loading={tracking}
             onTrackCodeChange={(val) => {
               setTrackCode(val);
               if (trackError) setTrackError('');
@@ -351,10 +380,19 @@ export default function CustomerOrderPage({ onOpenLogin }) {
           <div className="lg:col-span-8 min-w-0">
             <PageHeader
               title="Daftar Menu Hari Ini"
-              subtitle="Pilih makanan dan minuman favorit Anda, pesanan langsung tercatat ke dapur."
+              subtitle="Pilih menu, kirim pesanan, lalu lacak statusnya dengan kode pesanan."
               titleClassName="text-2xl sm:text-3xl"
               subtitleClassName="mt-1"
               className="mb-5"
+            />
+
+            <SearchInput
+              id="customer-menu-search"
+              label="Cari menu berdasarkan nama atau deskripsi"
+              value={menuQuery}
+              onChange={(event) => setMenuQuery(event.target.value)}
+              placeholder="Cari menu, misalnya ayam bakar..."
+              containerClassName="relative mb-4 max-w-xl"
             />
 
             <FilterPillGroup
@@ -364,10 +402,23 @@ export default function CustomerOrderPage({ onOpenLogin }) {
               className="mb-5"
             />
 
-            {visibleMenus.length === 0 ? (
+            {loadingMenus ? (
+              <p role="status" className="rounded-xl border border-[#E7DFD3] bg-white px-4 py-6 text-sm text-[#6B5E54]">
+                Memuat daftar menu...
+              </p>
+            ) : menuLoadError ? (
+              <div role="alert" className="rounded-xl border border-[#E7DFD3] bg-white p-4">
+                <p className="text-sm text-[#1F1915]">{menuLoadError}</p>
+                <Button variant="secondary" size="sm" className="mt-3" onClick={() => refreshMenus(true)}>
+                  Coba muat lagi
+                </Button>
+              </div>
+            ) : visibleMenus.length === 0 ? (
               <EmptyState
-                title="Belum ada menu pada kategori ini"
-                description="Pilih kategori lain untuk melihat menu yang tersedia."
+                title={menuQuery.trim() ? 'Menu tidak ditemukan' : 'Belum ada menu pada kategori ini'}
+                description={menuQuery.trim()
+                  ? 'Coba kata kunci lain atau hapus pencarian untuk melihat semua menu.'
+                  : 'Pilih kategori lain untuk melihat menu yang tersedia.'}
                 dashed={true}
                 className="p-8"
               />
@@ -412,6 +463,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
                 onNotesChange={setNotes}
                 aiText={aiText}
                 aiLoading={aiLoading}
+                aiAutoCreate
                 onAiTextChange={setAiText}
                 onAiDraft={handleAiDraft}
                 onUpdateQty={updateQty}
@@ -485,6 +537,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
               onNotesChange={setNotes}
               aiText={aiText}
               aiLoading={aiLoading}
+              aiAutoCreate
               onAiTextChange={setAiText}
               onAiDraft={handleAiDraft}
               onUpdateQty={updateQty}

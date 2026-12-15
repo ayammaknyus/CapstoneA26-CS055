@@ -47,7 +47,10 @@ export default function CashierOrderModal({
     >
       <form onSubmit={onSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto" noValidate>
         <fieldset className="rounded-xl border border-[#E7DFD3] bg-[#FAF7F2] p-3.5">
-          <legend className="px-1 text-xs font-bold text-[#1F1915]">Isi otomatis dengan AI</legend>
+          <legend className="px-1 text-xs font-bold text-[#1F1915]">Buat draft dari teks pesanan</legend>
+          <p className="mb-2 text-xs leading-relaxed text-[#6B5E54]">
+            Periksa kembali menu dan jumlah sebelum menyimpan transaksi.
+          </p>
           <Textarea
             id="order-ai-text"
             rows={2}
@@ -63,7 +66,7 @@ export default function CashierOrderModal({
             disabled={aiLoading || !String(aiText).trim()}
             onClick={() => onAiDraft?.()}
           >
-            {aiLoading ? 'Menyusun draft...' : 'Isi dari teks'}
+            {aiLoading ? 'Menyusun draft...' : 'Susun Draft Pesanan'}
           </Button>
         </fieldset>
 

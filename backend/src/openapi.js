@@ -231,6 +231,23 @@ export const openApiDocument = {
         responses: { 200: { description: 'Draft pesanan terstruktur' }, 422: { description: 'Menu tidak terdeteksi' } },
       },
     },
+    '/orders/ai-create': {
+      post: {
+        tags: ['Orders'],
+        summary: 'Mengenali teks pesanan lalu langsung menyimpan transaksi tervalidasi',
+        requestBody: jsonBody({
+          type: 'object',
+          required: ['text'],
+          properties: {
+            text: { type: 'string', maxLength: 5000 },
+            customerName: { type: 'string', description: 'Jika kosong, nama pelanggan hasil AI atau “Pelanggan” digunakan.' },
+            customerPhone: { type: 'string' },
+            notes: { type: 'string' },
+          },
+        }),
+        responses: { 201: { description: 'Pesanan tersimpan dan kode pelacakan dibuat' }, 409: { description: 'Menu tidak tersedia atau stok tidak cukup' }, 422: { description: 'Menu tidak dikenali dari teks' } },
+      },
+    },
     '/orders/whatsapp-draft': {
       post: {
         tags: ['Orders'],

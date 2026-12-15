@@ -10,6 +10,7 @@ export default function OrderTrackerSection({
   trackCode = '',
   trackError = '',
   trackedOrder = null,
+  loading = false,
   onTrackCodeChange,
   onSubmit,
 }) {
@@ -37,8 +38,8 @@ export default function OrderTrackerSection({
               placeholder="Kode pesanan..."
             />
           </div>
-          <Button type="submit" variant="primary" size="none" className="px-4 py-2 text-sm font-semibold shrink-0">
-            Cek
+          <Button type="submit" variant="primary" size="none" disabled={loading} className="px-4 py-2 text-sm font-semibold shrink-0">
+            {loading ? 'Memeriksa...' : 'Cek status'}
           </Button>
         </form>
       </div>

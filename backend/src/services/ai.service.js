@@ -346,7 +346,11 @@ const GUESSING_SPICE_RE = /\b(memang pedas|cukup pedas|sangat pedas|tergolong pe
 const OWNER_ONLY_SENSITIVE_RE = /\b(omzet|omset|laba|profit|keuntungan|rugi|margin|hpp|modal\s+awal|biaya\s+operasional|balik\s+modal|penjualan\s+hari\s+ini|pendapatan\s+hari\s+ini|stok\s+menipis|stok\s+dada|stok\s+paha|stok\s+sayap|sisa\s+stok\s+potongan)\b/i;
 
 function isChickenMenuRow(menu) {
-  return menu.category === 'Paket' || (menu.category === 'Makanan' && /(?:ayam|chicken)/i.test(menu.name || ''));
+  return menu.category === 'Paket' || (
+    menu.category === 'Makanan' &&
+    /(?:ayam|chicken)/i.test(menu.name || '') &&
+    !/chicken\s+katsu/i.test(menu.name || '')
+  );
 }
 
 function hasExplicitSpiceInfo(menu) {
@@ -885,7 +889,7 @@ function normalizeChickenPart(value = '') {
 }
 
 function normalizeRiceOptions(options = {}, text = '') {
-  const lower = `${JSON.stringify(options)} ${text}`.toLowerCase();
+  const lower = `${JSON.stringify(options)} ${text}`.toLowerCase().replace(/dicetak+k/g, 'dicetak');
   const result = {};
 
   if (/dada yang gede|yang gede|paha (atas|bawah)/.test(lower) && !options.chickenPart) {
@@ -926,6 +930,67 @@ function findMenuAlias(text, menus) {
     if (menuAliases.some((alias) => lower.includes(alias))) return menu;
   }
   return menus.find((item) => lower.includes(item.name.toLowerCase())) || null;
+}
+
+function parseDeterministicOrder(text, menus) {
+  const source = String(text || '');
+  const lower = source.toLowerCase();
+  const aliases = [
+    ['Nasi Ayam Goreng Kremes', ['kremes', 'keremes', 'goreng kremes', 'ayam kremes']],
+    ['Nasi Ayam Goreng Bawang Putih', ['bawang putih', 'bawangputih', 'goreng bawang']],
+    ['Nasi Ayam Bakar Kalasan', ['ayam bakar', 'bakar kalasan', 'ayam bakar kalasan']],
+    ['Nasi Chicken Katsu', ['chicken katsu', 'ayam katsu', 'katsu ayam']],
+    ['Nasi Ayam Bumbu Madura', ['bumbu madura', 'ayam madura', 'madura']],
+    ['Nasi Dori Katsu', ['dori katsu', 'ikan dori', 'dori']],
+  ];
+  const candidates = [];
+  const addOccurrences = (needle, menu) => {
+    if (!needle) return;
+    let index = lower.indexOf(needle);
+    while (index >= 0) {
+      candidates.push({ start: index, end: index + needle.length, menu });
+      index = lower.indexOf(needle, index + needle.length);
+    }
+  };
+
+  for (const menu of menus) {
+    addOccurrences(menu.name.toLowerCase(), menu);
+    const menuAliases = aliases.find(([name]) => name === menu.name)?.[1] || [];
+    for (const alias of menuAliases) addOccurrences(alias, menu);
+  }
+
+  candidates.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+  const mentions = [];
+  for (const candidate of candidates) {
+    if (mentions.some((mention) => candidate.start < mention.end && mention.start < candidate.end)) continue;
+    mentions.push(candidate);
+  }
+  if (!mentions.length) return [];
+
+  return mentions.flatMap((mention, index) => {
+    const previousEnd = index ? mentions[index - 1].end : 0;
+    const nextStart = mentions[index + 1]?.start ?? source.length;
+    const beforeText = source.slice(previousEnd, mention.start);
+    const afterText = source.slice(mention.end, nextStart);
+    const afterQty = afterText.match(/(?:^|\s)(\d{1,2})(?=\s|$)/);
+    const beforeTail = beforeText.split(/(?:,|\bdan\b|\bsama\b|\bterus\b|\blalu\b)/i).at(-1) || '';
+    const beforeQty = beforeTail.match(/(?:^|\s)(\d{1,2})\s*(?:x\s*)?$/i);
+    const qty = Number(afterQty?.[1] || beforeQty?.[1] || 1);
+    if (!Number.isInteger(qty) || qty <= 0 || qty > 99 || !mention.menu.available) return [];
+
+    const itemText = `${beforeTail} ${mention.menu.name} ${afterText}`;
+    const options = normalizeRiceOptions({}, itemText);
+    const chickenPart = normalizeChickenPart(itemText);
+    if (chickenPart) options.chickenPart = chickenPart;
+    return [{
+      menuId: mention.menu.id,
+      name: mention.menu.name,
+      price: mention.menu.price,
+      qty,
+      subtotal: mention.menu.price * qty,
+      options: Object.keys(options).length ? options : undefined,
+    }];
+  });
 }
 
 export async function draftAutomaticOrder(text) {
@@ -976,8 +1041,18 @@ Balas HANYA JSON: {"customerName":"","notes":"","items":[{"menuName":"nama persi
   const parsed = await generateGeminiJson(prompt, fallback);
   const knownByName = new Map(menus.map((menu) => [menu.name.toLowerCase(), menu]));
   const items = [];
+  let outputSource = parsed.source;
+  let outputSourceDetail = parsed.sourceDetail;
+  const deterministicItems = parseDeterministicOrder(cleanText, menus);
+  // Prefer recognized menu mentions so an LLM response that merges multiple
+  // dishes into one item cannot silently drop part of the customer's order.
+  const useDeterministicItems = deterministicItems.length > 0;
 
-  if (parsed.source === 'rules' && !parsed.items?.length) {
+  if (useDeterministicItems) {
+    items.push(...deterministicItems);
+    outputSource = 'rules';
+    outputSourceDetail = 'Parser deterministik mempertahankan semua menu yang dikenali dari teks.';
+  } else if (parsed.source === 'rules' && !parsed.items?.length) {
     let lastMenu = null;
     const segments = cleanText.split(/\n+/).map((segment) => segment.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
     for (const segment of segments) {
@@ -1016,7 +1091,7 @@ Balas HANYA JSON: {"customerName":"","notes":"","items":[{"menuName":"nama persi
     }
   }
 
-  for (const item of Array.from(parsed.items || [])) {
+  if (!useDeterministicItems) for (const item of Array.from(parsed.items || [])) {
     const menu = knownByName.get(String(item?.menuName || '').trim().toLowerCase())
       || findMenuAlias(String(item?.menuName || ''), menus)
       || findMenuAlias(String(item?.rawText || ''), menus);
@@ -1041,7 +1116,7 @@ Balas HANYA JSON: {"customerName":"","notes":"","items":[{"menuName":"nama persi
   if (!items.length) {
     throw new HttpError(422, 'AI belum menemukan menu yang valid pada teks pesanan. Periksa nama menu atau catat pesanan secara manual.', {
       text: cleanText,
-      source: parsed.source,
+      source: outputSource,
     });
   }
 
@@ -1051,9 +1126,9 @@ Balas HANYA JSON: {"customerName":"","notes":"","items":[{"menuName":"nama persi
     items,
     totalItems: items.reduce((total, item) => total + item.qty, 0),
     totalAmount: items.reduce((total, item) => total + item.subtotal, 0),
-    source: parsed.source,
+    source: outputSource,
   };
-  await saveAiHistory('whatsapp-paste-draft', cleanText, output, parsed.source, parsed.sourceDetail);
+  await saveAiHistory('whatsapp-paste-draft', cleanText, output, outputSource, outputSourceDetail);
   return output;
 }
 

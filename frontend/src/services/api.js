@@ -484,6 +484,22 @@ export const orderApi = {
     };
   },
 
+  async aiCreate(text, { customerName = '', customerPhone = '', notes = '' } = {}) {
+    if (!USE_MOCK) {
+      return request('/orders/ai-create', {
+        method: 'POST',
+        body: JSON.stringify({ text, customerName, customerPhone, notes }),
+      });
+    }
+    const draft = await orderApi.aiDraft(text);
+    return orderApi.create({
+      customerName: String(customerName || draft.customerName || 'Pelanggan').trim(),
+      customerPhone,
+      notes: String(notes || draft.notes || '').trim(),
+      items: draft.items,
+    });
+  },
+
   async updateStatus(id, status) {
     if (!USE_MOCK) {
       return request(`/orders/${id}/status`, {

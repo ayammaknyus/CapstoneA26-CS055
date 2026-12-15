@@ -65,6 +65,13 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
   const [intentError, setIntentError] = useState('');
   const [intentLoading, setIntentLoading] = useState(false);
 
+  const intentLabels = {
+    produk: 'Informasi menu',
+    pemesanan: 'Panduan pemesanan',
+    keluhan: 'Keluhan pelanggan',
+    di_luar_konteks: 'Di luar layanan warung',
+  };
+
   async function loadAiHistory() {
     try {
       setAiHistory(await reportApi.getAiHistory(10));
@@ -262,8 +269,8 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
         />
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card as="section" padding="md">
-            <h2 className="mb-2 font-bold text-[#1F1915]">Klasifikasi intent & routing alur</h2>
-            <p className="mb-3 text-xs text-[#6B5E54]">Classifier 4 kelas dengan routing alur berbeda dan evaluasi 36 contoh uji termasuk &ge;10 pertanyaan di luar konteks.</p>
+            <h2 className="mb-2 font-bold text-[#1F1915]">Coba pemahaman pertanyaan</h2>
+            <p className="mb-3 text-xs text-[#6B5E54]">Masukkan contoh pertanyaan untuk melihat jenis bantuan yang akan dipilih asisten.</p>
             <form onSubmit={runIntentClassification} className="space-y-2">
               <input aria-label="Teks untuk klasifikasi intent" className="w-full rounded-lg border border-[#E7DFD3] px-3 py-2 text-sm" value={intentText} onChange={(event) => setIntentText(event.target.value)} />
               <Button type="submit" disabled={intentLoading || !intentText.trim()}>{intentLoading ? 'Memproses…' : 'Klasifikasikan'}</Button>
@@ -272,14 +279,17 @@ export default function DashboardPage({ initialSummary = null, initialView = 'an
             {intentResult && (
               <div className="mt-3 text-sm text-[#1F1915]">
                 <p>
-                  Intent: <strong>{intentResult.classification.intent}</strong> · keyakinan {Math.round(intentResult.classification.confidence * 100)}%
-                  {intentResult.classification.routedFlow ? ` · alur: ${intentResult.classification.routedFlow}` : ''}
+                  Jenis pertanyaan: <strong>{intentLabels[intentResult.classification.intent] || intentResult.classification.intent}</strong>
+                  {' '}· tingkat keyakinan {Math.round(intentResult.classification.confidence * 100)}%
                 </p>
                 {intentResult.evaluation?.testSamples ? (
-                  <p className="text-xs text-[#6B5E54]">
-                    Akurasi evaluasi: {Math.round(intentResult.evaluation.accuracy * 100)}% ({intentResult.evaluation.testSamples} sampel)
-                    {intentResult.evaluation.outOfContextReport ? ` · Uji di luar konteks: ${intentResult.evaluation.outOfContextReport.passed}/${intentResult.evaluation.outOfContextReport.totalTested} lolos` : ''}
-                  </p>
+                  <details className="mt-2 text-xs text-[#6B5E54]">
+                    <summary className="min-h-11 cursor-pointer py-2 font-semibold">Lihat hasil evaluasi model</summary>
+                    <p>
+                      Akurasi: {Math.round(intentResult.evaluation.accuracy * 100)}% dari {intentResult.evaluation.testSamples} contoh uji.
+                      {intentResult.evaluation.outOfContextReport ? ` Pertanyaan di luar layanan dikenali ${intentResult.evaluation.outOfContextReport.passed} dari ${intentResult.evaluation.outOfContextReport.totalTested} kali.` : ''}
+                    </p>
+                  </details>
                 ) : (
                   <p className="text-xs text-amber-800">Evaluasi hanya tersedia saat backend aktif.</p>
                 )}

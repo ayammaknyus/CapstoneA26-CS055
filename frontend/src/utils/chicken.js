@@ -7,7 +7,9 @@ import {
 export function isChickenMenu(menu) {
   return (
     menu?.category === 'Paket' ||
-    (menu?.category === 'Makanan' && /(?:ayam|chicken)/i.test(menu?.name || ''))
+    (menu?.category === 'Makanan' &&
+      /(?:ayam|chicken)/i.test(menu?.name || '') &&
+      !/chicken\s+katsu/i.test(menu?.name || ''))
   );
 }
 

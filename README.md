@@ -124,7 +124,8 @@ Ganti password awal dan `JWT_SECRET` sebelum aplikasi digunakan di lingkungan pr
 | GET | `/api/reports/note-reminders` | Admin | Pengingat catatan kemarin dan hari yang sama minggu lalu |
 | PUT | `/api/reports/finance` | Admin | Menyimpan modal, biaya operasional, dan HPP menu |
 | GET | `/api/reports/finance` | Admin | Membaca estimasi keuangan dan status balik modal |
-| POST | `/api/orders/ai-draft` | Admin | Mengubah teks pesanan menjadi draft; belum menyimpan pesanan |
+| POST | `/api/orders/ai-draft` | Publik | Mengubah teks pesanan menjadi draft keranjang; tidak menyimpan transaksi |
+| POST | `/api/orders/ai-create` | Publik | Membaca teks pesanan, memvalidasi menu/stok, lalu langsung menyimpan transaksi; batas 5 request per menit per IP |
 
 Endpoint admin membutuhkan header `Authorization: Bearer <token>`.
 
@@ -137,7 +138,7 @@ Endpoint admin membutuhkan header `Authorization: Bearer <token>`.
 - Penghapusan menu tidak menghapus nama dan harga menu dari riwayat transaksi karena rincian pesanan menyimpan snapshot data menu.
 - Endpoint pelacakan pesanan dan daftar menu tetap dapat diakses tanpa login.
 - Endpoint AI Insight memakai `GEMINI_API_KEY` di backend jika dikonfigurasi. Jika key kosong, API gagal, atau respons Gemini tidak valid, sistem memakai fallback berbasis aturan. API key tidak disimpan atau diproses di frontend.
-- Endpoint pencatatan otomatis hanya menghasilkan draft pesanan. Pesanan baru tetap disimpan melalui `POST /orders` setelah konfirmasi kasir, sehingga stok dan pesanan tervalidasi dalam satu transaksi backend.
+- Alur pelanggan `POST /orders/ai-create` langsung menyimpan pesanan hasil pembacaan teks setelah backend memvalidasi menu, ketersediaan, dan stok dalam transaksi MySQL. Tombol pemrosesan merupakan tindakan kirim pesanan; tidak ada langkah konfirmasi tambahan. Jika nama tidak disertakan, nama pesanan menjadi “Pelanggan”. Alur kasir `/orders/ai-draft` tetap menghasilkan draft untuk diperiksa sebelum transaksi disimpan.
 - Tab **Dashboard Analitik** pada aplikasi React menyediakan analitik transaksi live dan tab **Analitik Data Science** yang membaca KPI, tren harian/jam, status pesanan, performa menu, preferensi pelanggan, serta prakiraan penjualan 7 hari dari database dan artefak model.
 - Jika `VITE_API_BASE_URL` kosong, frontend tetap menggunakan Mock API `localStorage` untuk pengembangan lokal.
 - Definisi OpenAPI tersedia pada `GET /api/openapi.json` dan dokumentasi interaktif Swagger UI dapat dicoba langsung pada `GET /api/docs`.

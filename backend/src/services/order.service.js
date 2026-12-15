@@ -8,7 +8,11 @@ import {
 } from '../utils/validation.js';
 
 function isChickenMenu(menu) {
-  return menu.category === 'Paket' || (menu.category === 'Makanan' && /(?:ayam|chicken)/i.test(menu.name));
+  return menu.category === 'Paket' || (
+    menu.category === 'Makanan' &&
+    /(?:ayam|chicken)/i.test(menu.name) &&
+    !/chicken\s+katsu/i.test(menu.name)
+  );
 }
 
 function toIso(value) {
