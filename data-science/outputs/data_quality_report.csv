@@ -11,3 +11,8 @@ order_total_mismatch,0,PASS,Jumlah subtotal item dibandingkan total pesanan.
 unknown_menu_rows,0,PASS,Menu ID transaksi harus tersedia di master menu.
 invalid_timestamps,0,PASS,Timestamp transaksi harus dapat diparse.
 invalid_dates,0,PASS,Tanggal transaksi harus dapat diparse.
+non_positive_qty,0,PASS,Qty harus lebih besar dari nol.
+negative_price_or_subtotal,0,PASS,Harga dan subtotal tidak boleh negatif.
+multiple_order_totals,0,PASS,Total pesanan harus konsisten pada seluruh baris dalam satu order.
+menu_name_mismatch,0,PASS,Nama menu transaksi harus sesuai dengan master menu.
+hour_mismatch,0,PASS,Jam WIB harus sesuai dengan komponen jam pada timestamp.
