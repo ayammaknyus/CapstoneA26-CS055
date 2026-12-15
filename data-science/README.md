@@ -159,15 +159,21 @@ Implementasi AI Service menggunakan TF-IDF fitur kata dan karakter yang digabung
 
 ### Hasil evaluasi notebook Data Science
 
+Notebook mengevaluasi implementasi classifier aktual dari `ai-service/intent_classifier.py`, bukan membangun ulang model klasifikasi yang berbeda. Dataset evaluasi menggunakan 40 sampel training dan 36 sampel held-out testing.
+
 | Metrik | Hasil |
 |---|---:|
-| Accuracy | 91,67% |
-| Macro Precision | 91,4% |
-| Macro Recall | 89,3% |
-| Macro F1-score | 90,0% |
-| Contoh di luar konteks yang lolos | 14 dari 14 |
+| Training samples | 40 |
+| Testing samples | 36 |
+| Accuracy | 97,22% |
+| Macro Precision | 98,33% |
+| Macro Recall | 96,43% |
+| Macro F1-score | 97,21% |
+| Contoh di luar konteks yang berhasil diarahkan | 14 dari 14 (100%) |
 
-Hasil tersebut berasal dari kumpulan contoh evaluasi pada notebook Data Science. Evaluasi internal AI Service juga tersedia secara terpisah melalui `ai-service/evaluate_genai.py` dan artefak `outputs/intent_evaluation.json`; angka dari kedua evaluasi tidak boleh dianggap sebagai satu pengujian yang sama karena cakupan evaluasinya berbeda.
+Pada data uji, satu contoh intent `pemesanan` diprediksi sebagai `di_luar_konteks` karena tidak memiliki sinyal kata kunci domain warung/pesanan. Temuan ini tercatat pada hasil evaluasi untuk ditinjau, bukan dihapus dari perhitungan metrik.
+
+Evaluasi notebook Data Science dan evaluasi internal AI Service melalui `ai-service/evaluate_genai.py` serta artefak `outputs/intent_evaluation.json` merupakan proses evaluasi yang berbeda. Keduanya menggunakan implementasi classifier yang sama, tetapi angka dan artefaknya harus dibaca sesuai cakupan serta prosedur masing-masing; jangan menganggapnya sebagai satu pengujian yang sama.
 
 Artefak notebook:
 - `outputs/classifier_evaluation_metrics.csv`
