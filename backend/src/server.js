@@ -35,6 +35,11 @@ try {
   const connection = await pool.getConnection();
   try {
     const dbName = process.env.DB_NAME || 'pesanku_db';
+    const currentDir = new URL('.', import.meta.url);
+    const schema = await readFile(new URL('../database/schema.sql', currentDir), 'utf8');
+    for (const statement of schema.split(';').map((part) => part.trim()).filter(Boolean)) {
+      await connection.query(statement);
+    }
     await ensureDatabaseMigrations(connection, dbName);
   } finally {
     connection.release();
