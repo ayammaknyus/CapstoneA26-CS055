@@ -155,6 +155,7 @@ export default function CustomerOrderPage({ onOpenLogin }) {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const summaryTriggerRef = useRef(null);
   const dialogRef = useRef(null);
+  const trackerSectionRef = useRef(null);
   const backdropMouseDownRef = useRef(false);
   const lastOrderBannerRef = useRef(null);
   const customizationTriggerRef = useRef(null);
@@ -167,6 +168,14 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     lastOrderBannerRef.current?.scrollIntoView?.({ block: 'nearest' });
     lastOrderBannerRef.current?.focus?.({ preventScroll: true });
   }, [lastOrder]);
+
+  useEffect(() => {
+    if (!showTracker) return;
+    const frame = window.requestAnimationFrame(() => {
+      trackerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [showTracker]);
 
   useEffect(() => {
     if (isDesktop && sheetOpen) {
@@ -345,23 +354,25 @@ export default function CustomerOrderPage({ onOpenLogin }) {
     <div className="min-h-screen bg-[#FAF7F2]">
       <StorefrontHeader
         showTracker={showTracker}
-        onToggleTracker={() => setShowTracker((v) => !v)}
+        onToggleTracker={() => setShowTracker((visible) => !visible)}
         onOpenLogin={onOpenLogin}
       />
 
       <main className="max-w-6xl mx-auto px-3.5 sm:px-6 pt-6 sm:pt-8 pb-28 lg:pb-8">
         {showTracker && (
-          <OrderTrackerSection
-            trackCode={trackCode}
-            trackError={trackError}
-            trackedOrder={trackedOrder}
-            loading={tracking}
-            onTrackCodeChange={(val) => {
-              setTrackCode(val);
-              if (trackError) setTrackError('');
-            }}
-            onSubmit={handleTrack}
-          />
+          <div ref={trackerSectionRef} className="scroll-mt-20">
+            <OrderTrackerSection
+              trackCode={trackCode}
+              trackError={trackError}
+              trackedOrder={trackedOrder}
+              loading={tracking}
+              onTrackCodeChange={(val) => {
+                setTrackCode(val);
+                if (trackError) setTrackError('');
+              }}
+              onSubmit={handleTrack}
+            />
+          </div>
         )}
 
         <OrderSuccessBanner
