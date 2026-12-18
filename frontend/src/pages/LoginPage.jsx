@@ -48,13 +48,6 @@ export default function LoginPage({ onSuccess, onBack }) {
     }
   }
 
-  function handleAutofill() {
-    setEmail('pemilik@maknyus.id');
-    setPassword('maknyus2026');
-    setFieldErrors({});
-    setError('');
-  }
-
   return (
     <main className="min-h-screen bg-[#FAF7F2] flex flex-col justify-center px-4 py-8 sm:py-10">
       <div className="w-full max-w-md mx-auto">
@@ -77,7 +70,6 @@ export default function LoginPage({ onSuccess, onBack }) {
           onEmailChange={handleEmailChange}
           onPasswordChange={handlePasswordChange}
           onSubmit={handleSubmit}
-          onAutofill={handleAutofill}
         />
       </div>
     </main>

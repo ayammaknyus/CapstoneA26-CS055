@@ -15,7 +15,6 @@ export default function LoginFormCard({
   onEmailChange,
   onPasswordChange,
   onSubmit,
-  onAutofill,
 }) {
   return (
     <Card padding="lg" className="shadow-xs">
@@ -76,17 +75,6 @@ export default function LoginFormCard({
         </Button>
       </form>
 
-      <div className="mt-5 pt-4 border-t border-[#E7DFD3] text-xs text-[#6B5E54] flex flex-wrap items-center justify-between gap-2">
-        <span>Akun uji lokal:</span>
-        <Button
-          variant="link"
-          size="inline"
-          onClick={onAutofill}
-          className="-mx-2"
-        >
-          Isi otomatis (pemilik@maknyus.id)
-        </Button>
-      </div>
     </Card>
   );
 }

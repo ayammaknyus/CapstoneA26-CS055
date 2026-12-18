@@ -177,17 +177,9 @@ export const authApi = {
       return saveJwtSession(backendToken, data?.user);
     }
 
-    // shortcut: kredensial demo lokal untuk pengujian MVP, menggunakan JWT HS256 dengan limit 1 hari (86400 detik)
-    if (cleanEmail === 'pemilik@maknyus.id' && password === 'maknyus2026') {
-      const user = {
-        name: 'Pemilik Warung Mak Nyus',
-        email: 'pemilik@maknyus.id',
-        role: 'owner',
-      };
-      const token = createJwt({ sub: 'owner-1', ...user }, { ttlSeconds, nowMs });
-      return saveJwtSession(token, user);
+    if (USE_MOCK) {
+      throw new Error('Login pemilik hanya tersedia saat backend terhubung.');
     }
-
     throw new Error('Email atau kata sandi salah. Periksa kembali akun pemilik Anda.');
   },
 
